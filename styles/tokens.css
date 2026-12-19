@@ -1,0 +1,24 @@
+/* Design tokens — the single source of truth for the Sprint 2 UI (v3 board). */
+:root{
+    --paper:#FBF4E8;
+    --paper-2:#F6EDDC;
+    --pine:#123C31;
+    --pine-2:#1C4B3D;
+    --lime:#D5F16A;
+    --lime-soft:#EDF8C8;
+    --mint:#E3EFD9;
+    --ink:#14261F;
+    --sub:#5E6F62;
+    --line:#E7DDC8;
+    --card:#FFFDF7;
+    --warn-bg:#FBF0D2; --warn-ink:#7A4B00;
+    --err-bg:#FBE9E5; --err-ink:#9E2A1E;
+    --serif:Georgia,"Times New Roman",serif;
+  }
+
+/* Scale tokens used by component docs */
+:root{
+  --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:20px; --space-6:24px;
+  --radius-card:26px; --radius-input:16px; --radius-pill:999px; --radius-phone:46px;
+  --text-display:46px; --text-title:17px; --text-body:14px; --text-label:10px;
+}

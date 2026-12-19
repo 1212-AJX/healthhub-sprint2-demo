@@ -1,0 +1,150 @@
+/* App shell + interactive-state additions on top of the v3 component styles. */
+
+/* ---------- page shell ---------- */
+body.app-body{ background:#D9D2BF; }
+.app-page{padding:26px 16px 70px;}
+.app-wrap{max-width:1220px;margin:0 auto;}
+.app-head .eyebrow{font-size:11px;letter-spacing:.16em;font-weight:700;color:#4E6255;text-transform:uppercase;}
+.app-head h1{font-family:var(--serif);font-size:40px;letter-spacing:-1.1px;line-height:1.05;margin:7px 0 4px;font-weight:700;color:#12271F;}
+.app-head h1 span{font-family:"Segoe UI",sans-serif;font-size:14px;letter-spacing:.02em;font-weight:600;color:#5B6D61;margin-left:8px;}
+.app-head p{margin:0;font-size:14px;color:#4E6255;max-width:880px;}
+
+.switcher{display:flex;flex-wrap:wrap;gap:7px;margin:16px 0 16px;}
+.switch-btn{border:1px solid #CDD8C8;background:#F8F1E2;border-radius:999px;padding:7px 14px;font:inherit;font-size:12.5px;font-weight:700;color:#42594C;cursor:pointer;}
+.switch-btn:hover{background:#fff;}
+.switch-btn.on{background:var(--pine);color:#fff;border-color:var(--pine);}
+
+.app-main{display:flex;gap:30px;align-items:flex-start;justify-content:flex-start;}
+.app-side{width:300px;display:flex;flex-direction:column;gap:12px;padding-top:4px;}
+.sidecard{background:#FBF7EC;border:1px solid #E4DAC6;border-radius:18px;padding:13px 14px;}
+.sidek{font-size:9.5px;letter-spacing:.15em;font-weight:800;color:#5B6D61;}
+.statlist{margin:8px 0 10px;padding:0;display:flex;flex-direction:column;gap:4px;}
+.statlist div{display:flex;justify-content:space-between;font-size:12px;border-bottom:1px dashed #E3D8C2;padding-bottom:4px;}
+.statlist dt{color:#5B6D61;} .statlist dd{margin:0;font-weight:700;color:#18392C;font-variant-numeric:tabular-nums;}
+.sidecheck{display:flex;align-items:center;gap:6px;font-size:11.5px;color:#3F5547;margin:2px 0 7px;}
+.sidebtn{width:100%;border:0;border-radius:999px;background:#123D31;color:#fff;font:inherit;font-size:12px;font-weight:700;padding:7px 0;cursor:pointer;}
+.sidetips{margin:8px 0 0;padding-left:17px;font-size:11.5px;line-height:1.5;color:#3F5547;}
+.sidetips li{margin-bottom:5px;}
+.sidefoot{font-size:10.5px;line-height:1.45;color:#6D7C6E;padding:0 4px;}
+.sidefoot code{font-size:10px;}
+
+/* ---------- real-form controls (input / radio / button resets) ---------- */
+input.input{width:100%;font:inherit;font-size:15px;font-weight:600;color:var(--ink);outline:none;}
+input.input:focus{border-color:var(--pine);box-shadow:0 0 0 4px rgba(19,60,49,.09);}
+input.input.invalid{border-color:#C97A6A;background:#FFF8F3;}
+input.inp{width:100%;font:inherit;font-size:13px;font-weight:600;color:var(--ink);outline:none;}
+input.inp:focus{border-color:var(--pine);box-shadow:0 0 0 3px rgba(19,60,49,.08);}
+input.inp::placeholder,input.input::placeholder{color:#9DAC9F;font-weight:500;}
+
+.opt{cursor:pointer;position:relative;}
+.opt input[type=radio]{position:absolute;opacity:0;pointer-events:none;}
+.opt:has(input:checked){border-color:var(--pine);background:var(--lime-soft);}
+.opt:has(input:checked) .radio{background:var(--pine);border-color:var(--pine);box-shadow:inset 0 0 0 3px var(--lime-soft);}
+.opt:has(input:checked)::after{content:'✓';margin-left:auto;color:var(--pine);font-weight:800;font-size:15px;}
+.opt small{margin-left:auto;}
+.opt:has(input:checked) small{display:none;}
+
+.seg label{flex:1;text-align:center;position:relative;cursor:pointer;min-width:0;}
+.seg label input{position:absolute;opacity:0;pointer-events:none;}
+.seg label span{display:block;font-size:11.5px;font-weight:700;padding:7px 0;border-radius:999px;color:#6C7E71;}
+.seg label:has(input:checked) span{background:var(--lime);color:var(--pine);}
+.seg.pine label:has(input:checked) span{background:var(--pine);color:#fff;}
+
+button.roundbtn{padding:0;cursor:pointer;font:inherit;}
+button.tab{border:0;background:transparent;cursor:pointer;font-family:inherit;}
+button.tab.on{background:#E5F0D8;}
+button.arttile{border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;}
+.stbtn{border:0;font-family:inherit;cursor:pointer;}
+.savebtn{border:0;width:100%;font-family:inherit;cursor:pointer;}
+.bigbtn{border:0;width:100%;font-family:inherit;cursor:pointer;}
+
+/* ---------- new states / helpers ---------- */
+.hact{margin-left:auto;display:flex;align-items:center;gap:6px;}
+.hact .checkbtn{margin-left:0;}
+.undobtn{width:36px;height:36px;border-radius:50%;border:1.5px solid #E7DDC8;background:#FFFDF7;color:#123D31;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;flex:0 0 36px;}
+.undobtn .ic{width:17px;height:17px;}
+.undobtn:disabled{opacity:.32;cursor:default;}
+.hico2.spark{background:#F3E8CC;color:#7A5B13;}
+.goalrow .ic{width:13px;height:13px;}
+
+.formerror{margin:6px 0 0;background:#FBE9E5;border:1px solid #EAC4BC;color:#7C2B22;border-radius:12px;padding:7px 10px;font-size:11.5px;font-weight:600;line-height:1.3;}
+.banner.err{margin:4px 0 0;background:#FBE9E5;border:1px solid #EAC4BC;color:#7C2B22;border-radius:16px;padding:10px 12px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:8px;justify-content:space-between;}
+.banner.err span{flex:1;line-height:1.3;}
+.retrybtn{border:0;background:#fff;color:#7C2B22;border-radius:999px;font:inherit;font-size:11px;font-weight:800;padding:6px 12px;cursor:pointer;box-shadow:0 1px 0 rgba(0,0,0,.06);}
+
+/* ---------- overlays ---------- */
+.overlay{position:absolute;inset:0;z-index:30;background:rgba(10,28,22,.55);display:flex;flex-direction:column;justify-content:flex-end;}
+.overlay .sheet{position:absolute;left:0;right:0;bottom:0;}
+.overlay.center{justify-content:center;align-items:center;padding:22px;}
+.dialog{width:100%;background:var(--paper);border-radius:26px;padding:22px 20px 18px;box-shadow:0 24px 60px rgba(0,0,0,.35);}
+.dgicon{width:42px;height:42px;border-radius:13px;background:var(--warn-bg);color:var(--warn-ink);display:flex;align-items:center;justify-content:center;margin-bottom:10px;}
+.dtitle{font-family:var(--serif);font-size:29px;letter-spacing:-.6px;line-height:1.05;margin:0 0 8px;color:#17352A;}
+.dbody{font-size:13px;line-height:1.45;color:var(--sub);margin:0 0 14px;}
+.dbody b{color:var(--ink);}
+.dactions{display:flex;gap:8px;}
+.dactions .checkbtn,.dactions .checkbtn.extra{flex:1;height:42px;font-size:12.5px;margin:0;}
+
+.pips i.on{background:var(--pine);}
+.previewBg{filter:blur(1px);opacity:.75;}
+.previewBg .ghostcard{position:absolute;left:22px;right:22px;top:330px;height:110px;border-radius:24px;background:rgba(18,60,49,.08);}
+.previewBg .ghostcard2{position:absolute;left:22px;right:22px;top:452px;height:110px;border-radius:24px;background:rgba(18,60,49,.08);}
+
+/* toast */
+.toast{position:absolute;left:14px;right:14px;bottom:88px;z-index:40;background:#123D31;color:#fff;border-radius:16px;padding:10px 13px;display:flex;align-items:center;gap:8px;box-shadow:0 18px 40px -12px rgba(0,0,0,.55);font-size:12px;line-height:1.35;}
+.toast .tmsg{flex:1;}
+.toast .tmsg b{color:var(--lime);}
+.toastbtn{border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;border-radius:999px;font:inherit;font-size:11px;font-weight:800;padding:4px 10px;cursor:pointer;white-space:nowrap;}
+.toastclose{border:0;background:transparent;color:#BDD1C1;font-size:17px;cursor:pointer;padding:0 2px;line-height:1;}
+
+/* training warn bar */
+.warnbar{margin-top:12px;display:flex;align-items:center;gap:9px;background:#FBF0D2;border:1px solid #EAD6A4;border-radius:16px;padding:9px 12px;font-size:11.5px;color:#6B4A06;line-height:1.3;}
+.warnbar .ic{width:17px;height:17px;flex:0 0 17px;}
+
+/* states extras */
+.aftundo{margin-top:14px;background:var(--pine);border-radius:20px;padding:12px 15px;color:#fff;}
+.democtl{margin-top:12px;background:#FBF7EC;border:1px dashed #D9CEB9;border-radius:16px;padding:10px 12px;}
+.democtl-row{display:flex;justify-content:space-between;font-size:11.5px;font-weight:800;color:#18392C;}
+.democtl-row span{font-weight:500;color:#7D8C7D;font-size:10px;letter-spacing:.06em;}
+.democtl-check{display:flex;gap:6px;align-items:center;font-size:11px;color:#3F5547;margin:7px 0;}
+.democtl-btn{border:0;background:#123D31;color:#fff;border-radius:999px;padding:6px 11px;font:inherit;font-size:10.5px;font-weight:700;cursor:pointer;}
+
+/* empty state */
+.emptycard{background:#FFFDF7;border:1px dashed #D8CDB7;border-radius:24px;padding:18px 16px;text-align:center;margin-bottom:8px;}
+.emptyart{width:38px;height:38px;border-radius:13px;background:var(--lime-soft);color:var(--pine);display:flex;align-items:center;justify-content:center;margin:0 auto 8px;}
+.emptytitle{font-weight:800;font-size:15px;}
+.emptysub{font-size:11.5px;color:var(--sub);margin:2px 0 10px;}
+
+/* progress */
+.progcard{background:#FFFDF7;border:1px solid #F0E5D1;border-radius:22px;padding:12px 14px 10px;margin-bottom:9px;}
+.proghead{display:flex;justify-content:space-between;align-items:center;gap:6px;}
+.pbars{display:flex;gap:6px;margin:10px 0 7px;}
+.pcol{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;}
+.pbar{width:100%;height:46px;border-radius:7px;background:#F0E9D9;display:flex;align-items:flex-end;overflow:hidden;}
+.pbar i{display:block;width:100%;background:#9FC9DF;border-radius:7px 7px 0 0;min-height:2px;}
+.pbar i.hit{background:#123D31;}
+.pcol span{font-size:9px;font-weight:800;color:#8A9A8F;}
+.pcol span.on{color:var(--pine);}
+
+@media (max-width: 1100px){
+  .app-main{flex-wrap:wrap;justify-content:center;}
+  .app-side{width:390px;}
+}
+
+/* ---------- clean presentation view (default at /) ----------
+   Only the app screen is visible here. The header, screen switcher and
+   MOCK STATE / TRY THIS cards live behind /?dev=1 for our own testing. */
+body.app-body.clean-mode{
+  background:#E8E0CF;
+  background-image:radial-gradient(1100px 650px at 50% 0%, #F8F2E5 0%, rgba(248,242,229,0) 72%);
+}
+.app-standalone{min-height:100vh;display:flex;justify-content:center;align-items:flex-start;padding:20px 16px 28px;}
+.app-standalone .phone{margin:0 auto;flex:0 0 auto;}
+@media (min-width:431px) and (min-height:900px){
+  .app-standalone{align-items:center;padding-top:28px;padding-bottom:28px;}
+}
+@media (max-width:430px){
+  body.app-body.clean-mode{background:var(--paper);}
+  .app-standalone{padding:0;justify-content:stretch;min-height:100dvh;}
+  .app-standalone .phone{width:100vw;height:100dvh;border-radius:0;box-shadow:none;}
+  .app-standalone .content{overflow-y:auto;}
+}
