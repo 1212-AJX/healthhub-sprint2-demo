@@ -2,6 +2,15 @@
 
 Home, check-ins, reminders and integration. Plain HTML + CSS + ES modules — **no build step, no dependencies**: open the folder through any static server and it runs.
 
+## Live demo — GitHub Pages (public)
+
+- **Clean app (share with group / teacher):** https://1212-ajx.github.io/healthhub-sprint2-demo/
+- **Logic tests:** https://1212-ajx.github.io/healthhub-sprint2-demo/tests/ → `60/60 tests passed`
+- **Internal workbench (switcher + mock state + TRY THIS):** https://1212-ajx.github.io/healthhub-sprint2-demo/?dev=1
+- **Deployment repo:** https://github.com/1212-AJX/healthhub-sprint2-demo (public — its root is this `sprint2/frontend` folder)
+
+The GitHub Pages site is the clean version. Gitee Pages is unavailable (service suspended), so Gitee remains the team's source/evidence repo and GitHub Pages hosts the demo.
+
 ## Run
 
 ```powershell
