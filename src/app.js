@@ -96,10 +96,10 @@ function aside(state) {
       <div class="sidek">TRY THIS</div>
       <ul class="sidetips">
         <li><b>Today</b> → tap <b>Check in</b> on Drink Water → 3/3, Goal met; the toast offers <b>Undo</b>.</li>
-        <li><b>New habit</b> → try blank name, target 0, or a duplicate → inline error stays in form.</li>
-        <li><b>Diet</b> → add a new <b>Lunch</b> → after-meal reminder opens; pick Not now or Check in.</li>
-        <li><b>Training</b> → enter 0 actual minutes → Skip dialog. Cancel keeps the input.</li>
-        <li><b>States</b> → checkbox “Next check-in fails” → then Check in → error + Retry.</li>
+        <li><b>New habit</b> → try a blank name or a duplicate (e.g. “drink water”) → inline error stays in the form.</li>
+        <li><b>Diet</b> → choose <b>Dinner</b> and save a new meal (Breakfast/Lunch already exist → those are edits) → after-meal reminder opens; pick Not now or Check in.</li>
+        <li><b>Training</b> → add an activity with planned minutes and <b>0 actual</b> minutes → Skip dialog. Cancel keeps the input. For the after-workout reminder, undo Stretch first (0/1), then save actual &gt; 0.</li>
+        <li><b>States</b> → tick “Next check-in fails”, come back to Today, tap Check in → error + Retry.</li>
       </ul>
     </div>
     <div class="sidefoot">Sprint 2 front-end skeleton · v3 tokens<br>mock adapter in <code>src/store.js</code> — swap when Lan's API is ready</div>
