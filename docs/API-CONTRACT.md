@@ -102,6 +102,7 @@ Selectors (read-only helpers) live in the same file:
 - [ ] confirm `saveWorkout` returns the **first completion vs edit** distinction.
 - [ ] confirm the "only next check-in fails" test switch shape.
 - [ ] replace `getMockStore()` in `src/app.js` with the real adapter; keep the UI methods unchanged.
+- [ ] **Real local date + cross-day refresh (do not forget at integration):** derive `today` from the device's local date (`dateKey(new Date())`), not the fixed `DEMO_TODAY`. On minute tick / `focus` / `visibilitychange`, call the day-rollover refresh: a new day starts at 0 counts, existing records stay on their original `localDate`, and retries keep the original `operationId` + `localDate` (BR06/BR12). Today's counters and the habit-calendar "today" card must always read `state.today` directly, never the month being browsed. Use fixed seeds only for tests / explicit demo modes.
 
 ## 5. Not from Lan (owned elsewhere)
 

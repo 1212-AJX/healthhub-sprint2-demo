@@ -6,6 +6,7 @@ import {
   todayCount, goalDaysBetween, qualifyingHabits, SAVE_KIND, REMINDER,
 } from '../src/store.js';
 import { habitCard, progressSegments } from '../src/components.js';
+import { historyScreen } from '../src/screens.js';
 
 export function runTests() {
   const out = [];
@@ -159,10 +160,18 @@ export function runTests() {
     eq('Home: Undo is disabled at zero', /data-action="undo"[^>]* disabled>Undo/.test(card(false)), true);
     eq('Home: habit card shows its reminder cue', html.includes('class="habit-cue" aria-label="Reminder">After a meal'), true);
     eq('Home: habit title opens the calendar', html.includes('data-action="habit-detail"'), true);
-    eq('Home: goal met drops the redundant 0 left', card(true, { count: 3, weekDays: 4, monthDays: 11 }).includes('3 of 3 · <b>Goal met</b>'), true);
+    eq('Home: goal met still shows 0 left + Goal met (BR05 / AC5)', card(true, { count: 3, weekDays: 4, monthDays: 11 }).includes('3 of 3 · <b>0 left</b> · Goal met'), true);
     eq('progress: 12/24 fills half of the 12 visible segments', (progressSegments(12, 24).match(/class="on"/g) || []).length, 6);
     eq('progress: 1/4 fills one of four segments', (progressSegments(1, 4).match(/class="on"/g) || []).length, 1);
     eq('progress: 5/3 caps at all three segments', (progressSegments(5, 3).match(/class="on"/g) || []).length, 3);
+
+    // Reviewer feedback: browsing another month must not zero the "today" summary.
+    const state = seedState();
+    const otherMonth = historyScreen({ state, ui: { history: { id: 'h-water', month: '2026-11' } } });
+    eq('calendar: November view shows no November goal days', (otherMonth.match(/class="hcell met"/g) || []).length, 0);
+    ok('calendar: today summary still reads 2 / 3 while viewing November', otherMonth.includes('<b>2 / 3</b><span>today · in progress</span>'));
+    const thisMonth = historyScreen({ state, ui: { history: { id: 'h-water', month: '2026-12' } } });
+    ok('calendar: December view still shows today summary 2 / 3', thisMonth.includes('<b>2 / 3</b><span>today · in progress</span>'));
   }
 
   return { total: out.length, passed: out.filter((t) => t.pass).length, failed: out.filter((t) => !t.pass), results: out };

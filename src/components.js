@@ -56,7 +56,7 @@ export function habitCard({ habit, stats, canUndo }) {
   const remaining = Math.max(target - count, 0);
   const met = count >= target;
   const sub = met
-    ? `${count} of ${target} · <b>Goal met</b>`
+    ? `${count} of ${target} · <b>0 left</b> · Goal met`
     : `${count} of ${target} · <b>${remaining} left</b>`;
   const undo = button({
     label: 'Undo',
@@ -185,4 +185,3 @@ export function errorBanner({ text, retry = false }) {
 export function fieldError(text) {
   return `<div class="formerror" role="alert">${esc(text)}</div>`;
 }
-

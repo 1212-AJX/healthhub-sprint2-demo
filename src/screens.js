@@ -2,7 +2,7 @@
 // inside of the phone (the status bar is added by app.js).
 import {
   habitStats, habitsOnTarget, todayCalories, weekKeys, checkInsFor,
-  parseDateKey, prettyDate, REMINDER,
+  parseDateKey, prettyDate, REMINDER, todayCount,
 } from './store.js';
 import {
   icon, button, habitCard, heroToday, artTile, tabBar, reminderSheet,
@@ -352,7 +352,10 @@ export function historyScreen({ state, ui }) {
 
   const cue = habit.reminder === 'meal' ? 'After a meal'
     : habit.reminder === 'workout' ? 'After a workout' : 'No reminder';
-  const todayN = counts.get(state.today) || 0;
+  // Always read today's records from state directly — `counts` only contains
+  // the month being viewed, so switching the calendar month must not change
+  // the "today" summary card (reviewer feedback 2026-12-20).
+  const todayN = todayCount(state, habit.id);
 
   return `
   <div class="content history-screen">

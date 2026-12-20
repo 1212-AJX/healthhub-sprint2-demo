@@ -5,7 +5,7 @@ Home, check-ins, reminders and integration. Plain HTML + CSS + ES modules — **
 ## Live demo — GitHub Pages (public)
 
 - **Clean app (share with group / teacher):** https://1212-ajx.github.io/healthhub-sprint2-demo/
-- **Logic tests:** https://1212-ajx.github.io/healthhub-sprint2-demo/tests/ → `68/68 tests passed`
+- **Logic tests:** https://1212-ajx.github.io/healthhub-sprint2-demo/tests/ → `71/71 tests passed`
 - **Internal workbench (switcher + mock state + TRY THIS):** https://1212-ajx.github.io/healthhub-sprint2-demo/?dev=1
 - **Deployment repo:** https://github.com/1212-AJX/healthhub-sprint2-demo (public — its root is this `sprint2/frontend` folder)
 
@@ -45,7 +45,7 @@ src/components.js          ← public components (Button, HabitCard, ProgressSeg
 src/screens.js             six screen compositions + habit calendar
 src/store.js              ← mock data layer + rule helpers (BR01–BR18)
 src/app.js                 app shell: event delegation, state, render
-tests/index.html + rules.test.js   68 logic assertions (pass in the browser)
+tests/index.html + rules.test.js   71 logic assertions (pass in the browser)
 docs/API-CONTRACT.md       what we need from Lan / the adapter contract
 docs/COMPONENTS.md         component catalogue, tokens and usage
 docs/design-v3-board.png   the v3 board this is built from
@@ -69,6 +69,7 @@ All data lives in `localStorage` under `healthhub.sprint2.jimmy.mock.v1`; **Rese
 ## What is intentionally NOT done yet
 
 - Lan's real storage API is not here yet — `src/store.js` is the mock adapter with the exact shape we asked for in [docs/API-CONTRACT.md](docs/API-CONTRACT.md). When his contract arrives, map it in **one** adapter file and the screens don't change.
+- **Real local date & cross-day refresh** — this standalone demo intentionally pins `DEMO_TODAY = '2026-12-19'` for a repeatable sample. On team integration, derive `today` from the device's local date and hook cross-day refresh (minute tick + `focus` / `visibilitychange`) so counts reset at midnight while past records stay on their original dates. Tracked in [docs/API-CONTRACT.md](docs/API-CONTRACT.md).
 - Workout edit UI (store supports `saveWorkout({id})` → `workout_edited`), multi-habit prompt queue works behind the scenes but our two seed habits only produce one prompt.
 - Notifications / cross-device / analytics are out of scope (rules.docx §10) and not built.
 - No router library: `ui.route` is a demo switch. The real app can plug its router into `screenFor(route, ctx)`.
