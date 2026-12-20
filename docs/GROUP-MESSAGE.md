@@ -2,21 +2,24 @@
 
 ---
 
-各位，Sprint 2 的前端最新版已经在 `feature/Jimmy_HomeAndReminders` 分支，并且上线了公网演示：
+各位，Sprint 2 **最终整合版**已经在 `feature/Jimmy_HomeAndReminders` 的 `sprint2/frontend/`，个人记录在 `sprint2/Task-Jimmy/`，并已同步到 GitHub Pages：
 
-- **在线看（手机 / 电脑都能打开，只有干净的主界面）：** https://1212-ajx.github.io/healthhub-sprint2-demo/
-- 逻辑测试 71/71：https://1212-ajx.github.io/healthhub-sprint2-demo/tests/
-- 目录：`sprint2/frontend/`
-- 自己本机跑：`cd sprint2/frontend` → `python -m http.server 8000` → http://localhost:8000/（加 `?dev=1` 是调试工作台）
-- 组件清单：`docs/COMPONENTS.md`　·　设计 tokens：`styles/tokens.css`（v3 那套 paper · pine · sunrise）
-- 给兰的接口清单：`docs/API-CONTRACT.md`
-- 截图：`docs/screenshot-app-home.png`
+- **主入口（真实 localStorage，新浏览器从空开始）：** https://1212-ajx.github.io/healthhub-sprint2-demo/
+- **固定历史样例（看日历/进度、截图用）：** https://1212-ajx.github.io/healthhub-sprint2-demo/?demo=sample
+- **AC1 / AC3 沙盘 + 调试开关：** https://1212-ajx.github.io/healthhub-sprint2-demo/?demo=ac&dev=1
+- **调试工作台（真实存储）：** https://1212-ajx.github.io/healthhub-sprint2-demo/?dev=1
+- **自动化测试：381/381** → https://1212-ajx.github.io/healthhub-sprint2-demo/tests/
 
-公共组件（大家直接复用，不要再另起一套颜色/圆角/字号）：
-`Button`、`Field / Input`、`Stepper`、`Card / HabitCard`、`ProgressSegments`、`GoalDayChip`、`SegmentedControl`、`BottomSheet（Reminder）`、`Dialog（Skip）`、`Toast`、`TabBar`、`ArtTile`。
+本版内容：团队总代码（256/256）+ 兰 `Task-Alex` 的 `real-store.js` @ `827f4d4`（73 条存储测试接入后 329/329）+ 我补的联调 52 条（合计 381/381）。正式入口已改用兰的真实 localStorage 适配器；`?demo=ac` / `?demo=sample` 是独立 key 的固定演示数据，不会覆盖正式记录。
 
-代码在 `src/components.js`，六个屏在 `src/screens.js`，现在是 `src/store.js` 的 mock 数据（71/71 逻辑断言通过，浏览器打开 `tests/` 可看）。
-兰的接口到了我只换 adapter，页面组件不动 —— 你们表单/进度卡可以先用我的组件和 tokens。
+本轮保留/修复：
+- 达标仍显示 **0 left**（BR05 / AC5）；切日历月份时 Today 仍按今天（Today 按钮回到当天）
+- 两个习惯都开餐后提醒：A 打卡失败、B 成功不再清掉 A 的 Retry；首页与提醒弹窗都保留各自的失败请求
+- 今日计划训练补上 **Log actual**：用原记录 ID 补录实际时长，仍只有一条记录，差值 −10，仅首次完成可提醒
 
-演示源码仓库（GitHub Pages）：https://github.com/1212-AJX/healthhub-sprint2-demo
-Gitee 分支：https://gitee.com/CDUT-Sino-British/l5c3team-2/tree/feature/Jimmy_HomeAndReminders/sprint2/frontend
+手动 AC1–AC5、多习惯失败重试、餐食保存失败/重试/编辑、计划完成和跳过的实测记录在 `Task-Jimmy/evidence/`；集成说明在 `Task-Jimmy/integration.md`。请贺按同一个提交做集成测试、两位同学帮忙评审 MR。
+
+- 复现说明：`sprint2/frontend/README.md`
+- 接口：`docs/API-CONTRACT.md`　·　组件：`docs/COMPONENTS.md`
+- 演示源码镜像：https://github.com/1212-AJX/healthhub-sprint2-demo
+- Gitee 分支：https://gitee.com/CDUT-Sino-British/l5c3team-2/tree/feature/Jimmy_HomeAndReminders/sprint2/frontend

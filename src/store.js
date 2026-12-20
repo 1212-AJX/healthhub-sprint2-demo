@@ -2,8 +2,8 @@
 // Implements rules.docx v1 (BR01–BR18) as far as the front-end needs it.
 // When Lan's storage API arrives, keep this file's exported shape and swap the adapter.
 
-export const REMINDER = Object.freeze({ none: 'none', meal: 'meal', workout: 'workout' });
-export const MEAL_TYPES = Object.freeze(['breakfast', 'lunch', 'dinner']);
+import { checkHabit, checkMeal, sumCalories, REMINDER, MEAL_TYPES } from './form-rules.js';
+export { REMINDER, MEAL_TYPES };
 export const WORKOUT_TYPES = Object.freeze(['aerobic', 'anaerobic']);
 export const SAVE_KIND = Object.freeze({
   meal_added: 'meal_added',
@@ -28,6 +28,11 @@ export function dateKey(d = new Date()) {
 export function parseDateKey(k) {
   const [y, m, d] = k.split('-').map(Number);
   return new Date(y, m - 1, d);
+}
+
+export function isDayKey(key) {
+  return typeof key === 'string' && /^[1-9]\d{3}-\d{2}-\d{2}$/.test(key)
+    && dateKey(parseDateKey(key)) === key;
 }
 
 export function addDays(k, n) {
@@ -107,17 +112,15 @@ export function habitStats(state, habitId) {
   const remaining = Math.max(h.dailyTarget - count, 0);
   const week = weekKeys(state.today);
   const ws = week[0];
-  const we = week[6];
   const mStart = state.today.slice(0, 8) + '01';
-  const mEnd = mStart.slice(0, 8) + '31';
   return {
     habitId,
     count,
     target: h.dailyTarget,
     remaining,
     met: count >= h.dailyTarget,
-    weekDays: goalDaysBetween(state, habitId, ws, we),
-    monthDays: goalDaysBetween(state, habitId, mStart, mEnd),
+    weekDays: goalDaysBetween(state, habitId, ws, state.today),
+    monthDays: goalDaysBetween(state, habitId, mStart, state.today),
   };
 }
 
@@ -128,9 +131,7 @@ export function habitsOnTarget(state) {
 }
 
 export function todayCalories(state) {
-  return state.meals
-    .filter((m) => m.date === state.today)
-    .reduce((sum, m) => sum + (Number.isFinite(m.calories) && m.calories !== null ? m.calories : 0), 0);
+  return sumCalories(state.meals.filter(m => m.date === state.today));
 }
 
 /** BR07–BR09: which habits should be prompted after this qualifying activity. */
@@ -170,29 +171,32 @@ export function seedState(today = DEMO_TODAY) {
     }
   };
 
-  // Drink Water — December goal days: 10 total, 3 of them in this week (Mon 14 – Sun 20).
-  const waterMonth = ['2026-12-01', '2026-12-03', '2026-12-04', '2026-12-06', '2026-12-08',
-    '2026-12-10', '2026-12-12', '2026-12-15', '2026-12-17', '2026-12-18'].filter((d) => d.endsWith('12-15') || d < today);
-  for (const d of waterMonth) addChecks('h-water', d, 3);
-  addChecks('h-water', today, 2); // 2/3 — one left to reach the goal today
-
-  // Stretch — 13 goal days in December, 5 in this week (incl. today → 1/1 Goal met).
-  const stretchMonth = ['2026-12-01', '2026-12-02', '2026-12-04', '2026-12-06', '2026-12-08',
-    '2026-12-10', '2026-12-12', '2026-12-13', '2026-12-14', '2026-12-15', '2026-12-17', '2026-12-18'];
-  for (const d of stretchMonth) if (d < today) addChecks('h-stretch', d, 1);
+  // Relative offsets reproduce the original 19 December fixture on any start date.
+  for (const daysAgo of [18, 16, 15, 13, 11, 9, 7, 4, 2, 1]) {
+    addChecks('h-water', addDays(today, -daysAgo), 3);
+  }
+  addChecks('h-water', today, 2);
+  for (const daysAgo of [18, 17, 15, 13, 11, 9, 7, 6, 5, 4, 2, 1]) {
+    addChecks('h-stretch', addDays(today, -daysAgo), 1);
+  }
   addChecks('h-stretch', today, 1);
 
   return {
     version: 1,
     today,
-    habits,
+    habits: habits.map(h => ({ ...h, createdAt: addDays(today, -18) })),
     checkIns,
     meals: [
       { id: 'm-breakfast', date: today, type: 'breakfast', name: 'Oatmeal', calories: 350 },
       { id: 'm-lunch', date: today, type: 'lunch', name: 'Chicken and rice', calories: 500 },
+      { id: 'prev-b', date: addDays(today, -1), type: 'breakfast', name: 'Yogurt & berries', calories: 320 },
+      { id: 'prev-l', date: addDays(today, -1), type: 'lunch', name: 'Salmon bowl', calories: 610 },
+      { id: 'prev-d', date: addDays(today, -1), type: 'dinner', name: 'Tomato soup', calories: null },
     ],
     workouts: [
       { id: 'w-run', date: today, type: 'aerobic', name: 'Riverside run', planned: 30, actual: 20, status: 'completed' },
+      { id: 'prev-run', date: addDays(today, -1), type: 'aerobic', name: 'Morning walk', planned: 20, actual: 25, status: 'completed' },
+      { id: 'prev-leg', date: addDays(today, -1), type: 'anaerobic', name: 'Leg day', planned: 30, actual: 25, status: 'completed' },
     ],
     debug: { failNextCheckIn: false },
   };
@@ -201,64 +205,109 @@ export function seedState(today = DEMO_TODAY) {
 /* ------------------------------------------------------------------ *
  *  mock store — every method returns { ok: true, ... } or { ok:false, error }
  * ------------------------------------------------------------------ */
-export function createMockStore({ storageKey = 'healthhub.sprint2.jimmy.mock.v1', today = DEMO_TODAY } = {}) {
-  let state = load() || seedState(today);
+export function createMockStore({
+  storageKey = 'healthhub.sprint2.jimmy.mock.v1',
+  today = DEMO_TODAY,
+  seed = seedState,
+  storage,
+} = {}) {
+  // A function follows the device clock. Fixed dates keep test fixtures repeatable.
+  const currentDate = typeof today === 'function' ? today : () => today;
+  const initialDay = currentDate();
+  const saved = load();
+  let state = saved ? { ...saved, today: initialDay } : seed(initialDay);
   const listeners = new Set();
   let storageOK = true;
+  const failedChecks = new Map();
+  // Anchor sample history on first view. Reopening tomorrow must not reseed it.
+  if (!saved && typeof today === 'function') persist(state);
 
   function load() {
     try {
-      const raw = globalThis.localStorage?.getItem(storageKey);
+      const raw = (storage ?? globalThis.localStorage)?.getItem(storageKey);
       if (!raw) return null;
       const s = JSON.parse(raw);
-      if (!s || !Array.isArray(s.habits) || !Array.isArray(s.checkIns)) return null;
+      if (!s || ![s.habits, s.checkIns, s.meals, s.workouts].every(Array.isArray)) return null;
       return s;
     } catch (e) {
       return null;
     }
   }
 
-  function persist() {
-    try { globalThis.localStorage?.setItem(storageKey, JSON.stringify(state)); } catch (e) { storageOK = false; }
+  function persist(next) {
+    try {
+      const target = storage ?? globalThis.localStorage;
+      // The original Node-only rule tests run without a browser or storage.
+      if (target) target.setItem(storageKey, JSON.stringify(next));
+      else if (typeof window !== 'undefined') throw new Error('Storage unavailable');
+      storageOK = true;
+    } catch {
+      storageOK = false;
+    }
+    return storageOK;
   }
 
   function emit() { listeners.forEach((fn) => fn(state)); }
 
-  function set(next) { state = next; persist(); emit(); }
+  // The view must never count records that failed to reach storage.
+  function commit(next) {
+    if (!persist(next)) return { ok: false, error: 'storage_failed' };
+    state = next;
+    emit();
+    return { ok: true };
+  }
+
+  function refreshDay() {
+    const day = currentDate();
+    if (day === state.today) return false;
+    state = { ...state, today: day };
+    emit();
+    return true;
+  }
 
   function getState() { return state; }
 
   return {
+    mockDelay: 350,
     getState,
+    refreshDay,
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     storageOK: () => storageOK,
 
     /* ---- habit creation (BR01–BR03) ---- */
-    addHabit({ name, target, reminder }) {
-      const nm = String(name ?? '').trim();
-      if (!nm) return { ok: false, error: 'name_empty' };
-      if (state.habits.some((h) => h.name.toLowerCase() === nm.toLowerCase())) return { ok: false, error: 'name_duplicate' };
-      const rawTarget = String(target ?? '').trim();
-      if (!/^\d+$/.test(rawTarget) || Number(rawTarget) <= 0) return { ok: false, error: 'target_invalid' };
-      const rem = [REMINDER.none, REMINDER.meal, REMINDER.workout].includes(reminder) ? reminder : REMINDER.none;
-      const icon = /water|drink|hydrat/i.test(nm) ? 'drop' : /stretch|yoga/i.test(nm) ? 'stretch' : 'spark';
-      const habit = { id: makeId('h'), name: nm, dailyTarget: Number(rawTarget), reminder: rem, icon, createdAt: state.today };
-      set({ ...state, habits: [...state.habits, habit] });
-      return { ok: true, habit };
+    addHabit(input) {
+      const { operationId } = input;
+      const saved = operationId && state.habits.find(h => h.operationId === operationId);
+      if (saved) return { ok: true, habit: saved, duplicate: true };
+      const checked = checkHabit(input, state.habits);
+      if (!checked.ok) return checked;
+      const { name } = checked.value;
+      const icon = /water|drink|hydrat/i.test(name) ? 'drop' : /stretch|yoga/i.test(name) ? 'stretch' : 'spark';
+      const habit = { id: makeId('h'), ...checked.value, icon, createdAt: state.today };
+      if (operationId) habit.operationId = operationId;
+      const result = commit({ ...state, habits: [...state.habits, habit] });
+      return result.ok ? { ok: true, habit } : result;
     },
 
     /* ---- check-in / retry / undo (BR04, BR10–BR15) ---- */
-    checkIn({ habitId, operationId, localDate }) {
-      const date = localDate || state.today;
+    checkIn({ habitId, operationId, localDate = state.today }) {
       const dup = state.checkIns.find((c) => c.operationId === operationId);
       if (dup) return { ok: true, duplicate: true, record: dup };
-      if (state.debug?.failNextCheckIn) {
-        set({ ...state, debug: { ...state.debug, failNextCheckIn: false } });
-        return { ok: false, error: 'checkin_save_failed' };
+      const prior = failedChecks.get(operationId);
+      if (!operationId || !state.habits.some(h => h.id === habitId)
+        || (prior ? prior.habitId !== habitId || prior.localDate !== localDate : localDate !== state.today)) {
+        return { ok: false, error: 'invalid_checkin' };
       }
-      const record = { id: makeId('ci'), habitId, localDate: date, time: hhmmNow(), operationId };
-      set({ ...state, checkIns: [...state.checkIns, record] });
-      return { ok: true, record };
+      // Only a retry of a real attempt may write to an earlier local day.
+      const record = prior ?? { id: makeId('ci'), habitId, localDate, time: hhmmNow(), operationId };
+      if (state.debug?.failNextCheckIn) {
+        commit({ ...state, debug: { ...state.debug, failNextCheckIn: false } });
+      } else if (commit({ ...state, checkIns: [...state.checkIns, record] }).ok) {
+        failedChecks.delete(operationId);
+        return { ok: true, record };
+      }
+      failedChecks.set(operationId, record);
+      return { ok: false, error: 'checkin_save_failed' };
     },
 
     undoLast(habitId) {
@@ -272,30 +321,27 @@ export function createMockStore({ storageKey = 'healthhub.sprint2.jimmy.mock.v1'
       const rec = state.checkIns.find((c) => c.id === checkInId);
       if (!rec) return { ok: false, error: 'record_missing' };
       if (rec.localDate !== state.today) return { ok: false, error: 'past_day_not_supported' };
-      set({ ...state, checkIns: state.checkIns.filter((c) => c.id !== checkInId) });
-      return { ok: true, record: rec };
+      const result = commit({ ...state, checkIns: state.checkIns.filter((c) => c.id !== checkInId) });
+      return result.ok ? { ok: true, record: rec } : result;
     },
 
     /* ---- meals (BR07, BR10–BR12) ---- */
-    saveMeal({ type, name, calories }) {
-      const nm = String(name ?? '').trim();
-      if (!MEAL_TYPES.includes(type)) return { ok: false, error: 'meal_type_invalid' };
-      if (!nm) return { ok: false, error: 'food_name_empty' };
-      const raw = String(calories ?? '').trim();
-      let kcal = null;
-      if (raw !== '') {
-        if (!/^\d+$/.test(raw) || Number(raw) <= 0) return { ok: false, error: 'calories_invalid' };
-        kcal = Number(raw);
+    saveMeal(input) {
+      const { type, operationId } = input;
+      const checked = checkMeal(input);
+      if (!checked.ok) return checked;
+      const existing = state.meals.find(m => m.date === state.today && m.type === type);
+      if (operationId && existing?.operationId === operationId) {
+        return { ok: true, record: existing, duplicate: true };
       }
-      const existing = state.meals.find((m) => m.date === state.today && m.type === type);
-      if (existing) {
-        const record = { ...existing, name: nm, calories: kcal };
-        set({ ...state, meals: state.meals.map((m) => (m.id === existing.id ? record : m)) });
-        return { ok: true, kind: SAVE_KIND.meal_edited, record };
-      }
-      const record = { id: makeId('m'), date: state.today, type, name: nm, calories: kcal };
-      set({ ...state, meals: [...state.meals, record] });
-      return { ok: true, kind: SAVE_KIND.meal_added, record };
+      const record = { id: existing?.id ?? makeId('m'), date: state.today, ...checked.value };
+      if (operationId) record.operationId = operationId;
+      const meals = existing
+        ? state.meals.map(m => m.id === existing.id ? record : m)
+        : [...state.meals, record];
+      const result = commit({ ...state, meals });
+      if (!result.ok) return result;
+      return { ok: true, record, kind: existing ? SAVE_KIND.meal_edited : SAVE_KIND.meal_added };
     },
 
     /* ---- workouts (BR08; simplified single-record save) ---- */
@@ -312,7 +358,7 @@ export function createMockStore({ storageKey = 'healthhub.sprint2.jimmy.mock.v1'
       if (plannedN === null && actualN === null) return { ok: false, error: 'duration_missing' };
       if (plannedN === null && actualN === 0) return { ok: false, error: 'actual_invalid' };
 
-      // 0 actual minutes against a plan → the UI must confirm "Skip this workout?" first (BR09/§7 Warning).
+      // 0 actual minutes against a plan → the UI must confirm "Skip this workout?" first (BR09/`7 Warning).
       if (actualN === 0 && !skipConfirmed) return { ok: false, error: 'skip_confirm_required' };
 
       let status = 'completed';
@@ -320,30 +366,37 @@ export function createMockStore({ storageKey = 'healthhub.sprint2.jimmy.mock.v1'
       else if (actualN === 0) status = 'skipped';
 
       const old = id ? state.workouts.find((w) => w.id === id) : null;
+      if (old && old.date !== state.today) return { ok: false, error: 'past_day_not_supported' };
       const record = { id: id || makeId('w'), date: old ? old.date : state.today, type, name: nm,
         planned: plannedN, actual: actualN, status };
 
       if (old) {
-        set({ ...state, workouts: state.workouts.map((w) => (w.id === id ? record : w)) });
+        const result = commit({ ...state, workouts: state.workouts.map((w) => (w.id === id ? record : w)) });
+        if (!result.ok) return result;
         // editing an already completed workout never triggers another reminder (BR08)
         if (old.status === 'completed') return { ok: true, kind: SAVE_KIND.workout_edited, record };
         if (actualN !== null && actualN > 0) return { ok: true, kind: SAVE_KIND.workout_first_completed, record };
         return { ok: true, kind: SAVE_KIND.workout_edited, record };
       }
 
-      set({ ...state, workouts: [...state.workouts, record] });
+      const result = commit({ ...state, workouts: [...state.workouts, record] });
+      if (!result.ok) return result;
       if (status === 'planned') return { ok: true, kind: SAVE_KIND.workout_planned, record };
       if (status === 'skipped') return { ok: true, kind: SAVE_KIND.workout_skipped, record };
       return { ok: true, kind: SAVE_KIND.workout_first_completed, record };
     },
 
     /* ---- demo switches ---- */
-    setDebug(patch) { set({ ...state, debug: { ...state.debug, ...patch } }); },
-    reset() { set(seedState(today)); },
+    setDebug(patch) { return commit({ ...state, debug: { ...state.debug, ...patch } }); },
+    reset() {
+      const result = commit(seed(currentDate()));
+      if (result.ok) failedChecks.clear();
+      return result;
+    },
   };
 }
 
 export function getMockStore() {
-  if (!globalThis.__sprint2MockStore) globalThis.__sprint2MockStore = createMockStore();
+  if (!globalThis.__sprint2MockStore) globalThis.__sprint2MockStore = createMockStore({ today: dateKey });
   return globalThis.__sprint2MockStore;
 }

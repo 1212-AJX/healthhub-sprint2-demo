@@ -32,8 +32,8 @@ Colour is never the only signal: every state carries words (rules §7).
 | export | what it renders | used by |
 |---|---|---|
 | `button({label, variant, action, data, disabled, ariaLabel, title})` | every button; variant maps to `bigbtn`, `bigbtn lime`, `checkbtn`, `checkbtn extra`, `newbtn`, `quiet`, `undobtn` | all screens |
-| `habitCard({habit, stats, canUndo})` | Home habit card: icon tile, clickable name + chevron (opens the habit calendar), `2 of 3 · 1 left` or `3 of 3 · Goal met`, reminder cue (`After a meal`), Check in above plain-text Undo (disabled at 0), segmented bar, Goal-day chips | Today |
-| `progressSegments(done, target, tone)` | proportional fills, capped at 12 visual segments: `12/24` → 6 on, `5/3` → all 3 on | habitCard |
+| `habitCard({habit, stats, canUndo})` | Home habit card: icon tile, `2 of 3 · 1 left`, Check in, Undo (disabled at 0), segmented bar, Goal-day chips | Today |
+| `progressSegments(done, target, tone)` | one pill per required check-in (`1/3` → 1 lime-blue segment) | habitCard |
 | `goalChip(n, unit)` | small pill `3 days this week` / `10 days this month` | habitCard |
 | `heroToday({met, total, shortDate})` | sunrise photo hero, `1 / 2 habits on target` | Today |
 | `artTile(kind, value, unit)` | `Workout 20 min` / `Meals 850 kcal` photo tile with veil + ↗ | Today → Training / Diet |
@@ -57,7 +57,6 @@ Colour is never the only signal: every state carries words (rules §7).
 | `training` | `trainingScreen` | main workout 30/20/−10, Add activity, skip warning bar |
 | `states` | `statesScreen` | five-state gallery + demo controls (fail next check-in, reset) |
 | `progress` | `progressScreen` | 7-day bars + month count per habit |
-| `history` | `historyScreen` | Habit calendar opened from a habit name: month switcher, goal-met days, today state, summary cards. Styles in `styles/history.css`. |
 
 ## Screen states (copy + tokens)
 

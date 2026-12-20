@@ -177,11 +177,12 @@ export function toastView(toast) {
 }
 
 /** Inline error banner (used for failed check-in with Retry, form errors). */
-export function errorBanner({ text, retry = false }) {
+export function errorBanner({ text, retry = false, habit = '' }) {
   return `<div class="banner err" role="alert"><span>${esc(text)}</span>
-    ${retry ? button({ label: 'Retry', variant: 'retrybtn', action: 'retry-checkin' }) : ''}</div>`;
+    ${retry ? button({ label: 'Retry', variant: 'retrybtn', action: 'retry-checkin', data: { habit } }) : ''}</div>`;
 }
 
 export function fieldError(text) {
   return `<div class="formerror" role="alert">${esc(text)}</div>`;
 }
+

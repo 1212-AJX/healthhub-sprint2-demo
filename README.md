@@ -1,95 +1,117 @@
-# HealthHub · Sprint 2 front-end skeleton (Jimmy)
+# HealthHub · Sprint 2 — integrated front-end
 
-Home, check-ins, reminders and integration. Plain HTML + CSS + ES modules — **no build step, no dependencies**: open the folder through any static server and it runs.
+Final team build for **Story #IL46X7** (Habit Creation and Tracking · Sprint 2). Plain HTML + CSS + ES modules — **no build step, no npm dependencies**: serve this folder and it runs.
 
-## Live demo — GitHub Pages (public)
+## Live demo — GitHub Pages
 
-- **Clean app (share with group / teacher):** https://1212-ajx.github.io/healthhub-sprint2-demo/
-- **Logic tests:** https://1212-ajx.github.io/healthhub-sprint2-demo/tests/ → `71/71 tests passed`
-- **Internal workbench (switcher + mock state + TRY THIS):** https://1212-ajx.github.io/healthhub-sprint2-demo/?dev=1
-- **Deployment repo:** https://github.com/1212-AJX/healthhub-sprint2-demo (public — its root is this `sprint2/frontend` folder)
+- **Clean app (real browser storage):** https://1212-ajx.github.io/healthhub-sprint2-demo/
+- **Tests page:** https://1212-ajx.github.io/healthhub-sprint2-demo/tests/ → `381/381 tests passed`
+- **Workbench (dev switches / reset):** https://1212-ajx.github.io/healthhub-sprint2-demo/?dev=1
+- **Fixed history sample:** https://1212-ajx.github.io/healthhub-sprint2-demo/?demo=sample
+- **AC1 + AC3 sandbox:** https://1212-ajx.github.io/healthhub-sprint2-demo/?demo=ac&dev=1
+- **Deployment repo:** https://github.com/1212-AJX/healthhub-sprint2-demo
+- **Team source:** Gitee `feature/Jimmy_HomeAndReminders` → `sprint2/frontend/`
 
-The GitHub Pages site is the clean version. Gitee Pages is unavailable (service suspended), so Gitee remains the team's source/evidence repo and GitHub Pages hosts the demo.
+A fresh browser at `/` starts with **no habits, meals or check-ins** — the normal entry uses the real `localStorage` adapter. Use `?demo=sample` to see the 19 Dec 2026 example, or press **Reset sample data** in `?dev=1` to seed today's sample.
 
-## Run
+## Integration status (20 December 2026)
+
+| Piece | Where it came from | State |
+| --- | --- | --- |
+| Team frontend with Day/Week/Month progress, diary, habit calendar, habit & meal forms, big illustrations | supplied `HealthHub-Sprint2-Frontend-for-Jimmy` package (256/256 baseline) | installed as the integration base |
+| Real browser storage adapter + 73 assertions | Lan (Alex) `feature/Alex_StorageAndRecoveryTask` @ `827f4d4` → `src/real-store.js`, `tests/real-store.test.js` | wired into `app.js` / `tests/run.mjs`; normal entry uses `getRealStore()` |
+| `0 left` stays visible after reaching target (BR05 / AC5) | Jimmy `feature/Jimmy_HomeAndReminders` @ `e5616be` | restored in `habitCard`; regression tests added |
+| Habit calendar — browsing other months must not change Today | Jimmy's previous fix | verified: month switch reads that month, the Today control still returns to actual today and today's two records |
+| Per-habit failed check-in Retry | integration fix (20 Dec) | `src/pending-checkins.js` — each habit keeps its own failed operationId; another habit's success no longer clears it |
+| Plan completion entry | integration fix with Jackson's diary/training module | today's planned card offers **Log actual**; saving reuses the record ID, one record, difference −10 min, only first completion can prompt |
+| Real date / day rollover | Lan's adapter | device date via `dateKey(new Date())`; `refreshDay()` runs on minute tick, focus and `visibilitychange`; a new day starts at zero, history stays on original dates |
+
+**Automated tests:** `node tests/run.mjs` → **381/381 passed**
+(Shared rules 60 · Habit and meal forms 74 · Habit history and local dates 69 · Weekly and monthly progress 25 · Diet and training history 28 · Real storage adapter 73 · Jimmy final integration 52).
+
+The automated suite proves logic/adapters only; the AC1–AC5 manual walkthrough and integration results are recorded in [`../Task-Jimmy/`](../Task-Jimmy/).
+
+## Run locally
 
 ```powershell
-cd "E:\deepseek harness\l5c3team-2\sprint2\frontend"
-python -m http.server 8000
-# then open http://localhost:8000/
-# logic tests: http://localhost:8000/tests/
+cd sprint2/frontend
+node tests/run.mjs                      # 381/381
+python -m http.server 8765 --bind 127.0.0.1
+# open http://127.0.0.1:8765/
 ```
 
-> `file://` won't load ES modules in Chrome — use the local server above (same command works from IDEA's terminal).
+`start-demo.cmd` starts Python on port 8000 and opens the browser. `file://` won't load ES modules — use a local server or GitHub Pages.
 
-### Two views, one codebase
+## Entry points and storage
 
-| URL | What you see | Who it is for |
-|---|---|---|
-| `/` (default) | **Clean app only** — just the 390×844 phone screen on a plain paper background. No header, no screen switcher, no MOCK STATE / TRY THIS, no hints. | group, teacher, demo link |
-| `/?dev=1` | Internal workbench: the same app plus the 7-screen switcher, live mock-state readout, “fail next check-in” checkbox, reset and the TRY THIS tips. | us while developing / testing |
+| URL | Storage key | Behaviour |
+| --- | --- | --- |
+| `/` | `healthhub.sprint2.storage.v1` (real adapter) | Clean phone-only view. Device local date + greeting; fresh browser starts empty; reload / reopen restores all saved records. |
+| `/?dev=1` | same as `/` | Same real records plus workbench: screen switcher, live state readout, fail next check-in / habit / meal save, reset seed, tips. Writes here are visible in `/`. |
+| `/?demo=ac` or `?demo=ac&dev=1` | `healthhub.sprint2.ac.v1` (demo mock) | Fixed 19 Dec 2026 acceptance seed: no habits, one 350 kcal breakfast. Does not touch real records. |
+| `/?demo=sample` | `healthhub.sprint2.sample.v1` (demo mock) | Fixed 19 Dec 2026 history sample: Drink Water 2/3, Stretch 1/1, 850 kcal, two workouts. For calendar, diary & progress screenshots. |
+| `/tests/` | isolated test keys | Browser test page running the same suites as `node tests/run.mjs`. |
 
-The workbench chrome is rendered only when `?dev=1` is present (`src/app.js`, `DEV_MODE`); the deployed root is always the clean version.
+Only `real-store.js` writes the real key. The demo modes use `createMockStore` from `store.js` with separate keys, so opening a demo can never overwrite real data. Reset in `?dev=1` affects the active mode only.
 
-## What is in here
+## What is implemented
+
+- **Today** — sunrise hero (habits on target), habit cards with count / target / remaining, **0 left** kept at/above target, reminder cue, Check in above plain-text Undo, segmented bar, goal-day chips, illustrations.
+- **Habit calendar** — click a habit name: month calendar with met/partial/empty/future/before states, days selectable, selected-day ribbon illustration, records with times, Today jump, previous/next month, week/month goal-day counts, check-in/undo only for today.
+- **New habit** — trimmed name, empty/duplicate (case-insensitive), positive integer target, one of `none / meal / workout`; request reuse on retry; disabled controls while saving; busy/error states with focus.
+- **Diet** — calorie total, meals by type, edit (replace confirm) with same record ID, optional positive decimal/blank calories, over-target warning allowed, date browsing (past read-only), meal attempt persisted on failure & retried with same operationId.
+- **Training** — planned/completed/skipped cards, signed difference only when completed with a plan, plan-only save (no reminder), complete a plan in place (**Log actual**, same record ID), skip confirm dialog (cancel keeps input; confirm saves Skipped, no reminder), past days read-only, date browsing.
+- **Progress** — week/month aggregates from the same check-in rows, week & month navigation, accessible bars with readout; habit history from the same rows.
+- **Reminders** — after saving a **new** meal: only linked after-meal habits still under target are queued; after **first completion** of a planned/completed workout: linked after-workout habits still under target; shown one at a time; Not now closes only the current sheet; edit / plan only / skip / failure never prompt.
+- **Check-in & retry** — shared by Home, reminder sheet and habit calendar; success increments and shows Undo; failure keeps count, shows per-habit error with Retry; retry reuses original `habitId` + `operationId` + `localDate`; per-habit pending state survives other habits' successes; retry never resaves the meal.
+- **Undo** — `undoLast(habitId)` / `undoById(recordId)`; latest today only; disabled at zero; recalcs today/week/month from remaining rows; failed storage write leaves records untouched.
+- **Day rollover** — `refreshDay()` in the real adapter; app checks on minute tick / focus / visibility; old records stay on original date; a retry may complete for its original date; new day starts at 0.
+- **States** — workbench page describing Empty / Loading / Success / Warning / Error copy; validation never colour-only; focus return after renders.
+
+## Files
 
 ```
-index.html                 app shell: 7 demo routes (Today / New habit / Reminder sheet / Diet / Training / States / Progress)
-styles/tokens.css          the single source of truth for colour, radius, spacing, type
-styles/components.css      design-system styles lifted from the v3 board
-styles/screens.css         app shell + state/overlay/progress additions
-styles/history.css         clickable habit title + habit calendar (opened from Today)
-src/sprite.js              icon symbols (hidden SVG sprite)
-src/icons.js               icon(name) helper
-src/components.js          ← public components (Button, HabitCard, ProgressSegments, ReminderSheet, SkipDialog, Toast…)
-src/screens.js             six screen compositions + habit calendar
-src/store.js              ← mock data layer + rule helpers (BR01–BR18)
-src/app.js                 app shell: event delegation, state, render
-tests/index.html + rules.test.js   71 logic assertions (pass in the browser)
-docs/API-CONTRACT.md       what we need from Lan / the adapter contract
-docs/COMPONENTS.md         component catalogue, tokens and usage
-docs/design-v3-board.png   the v3 board this is built from
-assets/photos/             3 Unsplash photos (see credits below)
+index.html                 app entry — loads tokens/components/screens/history/progress/diary CSS then src/app.js
+src/app.js                 app shell: store selection, state, events, render, demo modes, workbench
+src/real-store.js          Lan's localStorage adapter (Habit, CheckIn, Meal, Workout)
+src/store.js               shared selectors/helpers + createMockStore for fixed demo/test seeds
+src/pending-checkins.js    per-habit failed check-in operation map + pending banner helper
+src/form-rules.js          validation, meal preview, calorie formatting (Dave)
+src/form-save.js           entry request lifecycle and store write mapping
+src/screens.js             screen compositions + Today/Diet/Training/States routing
+src/habit-history.js       habit calendar screen + greeting + monthStep
+src/diary.js               diary date navigation, activity card, meals helpers
+src/progress.js            weekly / monthly progress screen
+src/components.js          shared components (Button, HabitCard, ReminderSheet, SkipDialog, Toast, ...)
+src/icons.js / sprite.js   SVG icon sprite
+styles/                    tokens.css · components.css · screens.css · history.css · progress.css · diary.css
+assets/                    3 Unsplash photos + 2 illustrated habit ribbons (habit-water.png / habit-stretch.png)
+tests/                     7 suites, 381 assertions; tests/run.mjs for Node or /tests/ in the browser
+docs/                      AC1-AC3, HISTORY, API-CONTRACT, COMPONENTS, design notes, GROUP-MESSAGE
 ```
 
-## What works right now (mock adapter)
+## Known limitations / open items
 
-- **Today / Home** — hero (1/2 habits on target), habit cards with count / target / remaining, Check in, Undo, segmented target progress, goal-day chips (week + month), illustrated Workout/Meals tiles.
-- **New habit** — trim/empty/duplicate name validation (case-insensitive), positive-integer target stepper, one-of-three reminder choice; save → Home.
-- **Check-in** — new operation id each attempt; a retry **reuses** the same operation id + local date (dedupe); saves show a toast with **Undo**; Undo removes today's latest check-in only and recalculates.
-- **Reminder sheet** — after a *new* meal is saved or a workout is *first completed* (actual > 0) → prompts only matching, under-target habits (one at a time); `Not now` closes only that prompt; an **edit / plan / skip / failed save never prompts** (BR07–BR09).
-- **Diet** — calorie total, meal rows, segment meal type, food name + optional positive calories, replace-same-type = edit (no reminder).
-- **Training** — planned/done/behind numbers, aerobic/anaerobic form, 0 actual minutes → “Skip this workout?” dialog (cancel keeps input; confirm saves Skipped, no reminder).
-- **States** — the five states gallery + demo controls: `fail next check-in` (shows error banner + Retry → success) and `reset sample data`.
-- **Progress** — weekly bars + month goal days per habit.
-- **Mock state** sidebar — live numbers (habits, check-ins today, calories, fail flag) + tips.
+- Real storage is **browser localStorage only**: no cross-device / cross-browser sync, no server backup, no multi-tab concurrency coordination. Clearing site data loses records. A shared service is a later step.
+- `undoLast` / `undoById` only accept **today's** check-ins. Undoing a previous date is rejected (existing UI contract); the PO/rules note about original-date undo remains to confirm.
+- The UI exposes **plan completion**; editing an already completed workout is supported by the store (`saveWorkout({ id }) → workout_edited`, no reminder) but has no dedicated edit button yet.
+- Training write-failure is covered by the real-store tests; the workbench failure switches for training are not exposed as UI toggles (habit + meal save + check-in are).
+- Fixed demo modes (`?demo=ac`, `?demo=sample`) stay pinned to 19 Dec 2026 on purpose; only the normal `/` uses the device date.
+- No frontend router library: route is app state. No service worker.
 
-All data lives in `localStorage` under `healthhub.sprint2.jimmy.mock.v1`; **Reset sample data** restores the seed (Sat 19 Dec 2026: Drink Water 2/3, Stretch 1/1 → 3 & 10, 5 & 13 goal days; 850 kcal; 20 min run).
+## Credits
 
-## What is intentionally NOT done yet
+- Dave — habit creation and meal form rules / diary (form-rules, form-save paths)
+- Alex (Lan) — real localStorage adapter, retry/undo/day rollover (`src/real-store.js`, tests)
+- Jackson (He) — weekly/monthly progress, training diary module and history UI
+- Jimmy (An) — Home, shared components, reminders, clean presentation view, habit calendar follow-up, final integration & release
+- Leader — supplied integrated total frontend package and `Jimmy-Frontend-Integration.md` standard (20 Dec 2026)
 
-- Lan's real storage API is not here yet — `src/store.js` is the mock adapter with the exact shape we asked for in [docs/API-CONTRACT.md](docs/API-CONTRACT.md). When his contract arrives, map it in **one** adapter file and the screens don't change.
-- **Real local date & cross-day refresh** — this standalone demo intentionally pins `DEMO_TODAY = '2026-12-19'` for a repeatable sample. On team integration, derive `today` from the device's local date and hook cross-day refresh (minute tick + `focus` / `visibilitychange`) so counts reset at midnight while past records stay on their original dates. Tracked in [docs/API-CONTRACT.md](docs/API-CONTRACT.md).
-- Workout edit UI (store supports `saveWorkout({id})` → `workout_edited`), multi-habit prompt queue works behind the scenes but our two seed habits only produce one prompt.
-- Notifications / cross-device / analytics are out of scope (rules.docx §10) and not built.
-- No router library: `ui.route` is a demo switch. The real app can plug its router into `screenFor(route, ctx)`.
-
-## Design tokens (from the v3 board)
-
-`--paper:#FBF4E8` · `--pine:#123C31` · `--lime:#D5F16A` · sunrise `#FFA381 / #F3776B` · `--serif: Georgia` · card radius 26 · input 16 · pill 999 · space 4-24. See `styles/tokens.css`.
-
-## Photo credits (Unsplash License)
-
-- Hero — “Sunrise over misty mountains with warm orange sky” — https://unsplash.com/photos/sunrise-over-misty-mountains-with-warm-orange-sky-hwLI8K9zcq0
-- Workout tile — `photo-1549298916-b41d501d3772` (tan trainer on golden fabric)
-- Meals tile — `photo-1546069901-ba9599a7e63c` (chicken & vegetable bowl)
-
-Photos are used only as in-app imagery; no attribution is required by the Unsplash License but it is recorded here and in `docs/design-v3-notes.md`.
+Photo credits (Unsplash License): hero sunrise `hwLI8K9zcq0`; workout tile `photo-1549298916-b41d501d3772`; meal bowl `photo-1546069901-ba9599a7e63c`. Notes: `docs/design-v3-notes.md`.
 
 ## Sprint context
 
-- Story: #IL46X7 — Habit Creation and Tracking · 8 SP · high
-- My Task: **#IL4DCP** — “Build Home, check-ins and reminders, and integrate the app” · 安晋贤 Jimmy · Sprint Backlog → Work In Progress
-- Branch: `feature/Jimmy_HomeAndReminders` (from master `2ee0845`)
-- Leader's plan (`详细分工.docx`): 主讲 AC2、AC3；负责首页和提醒；潘=规则附件，兰=接口，贺=测试数据；公共组件由 Dave / Jackson 复用。
-- Rules: `rules.docx` (attached to #IL46X7).
+- Story #IL46X7 · Sprint 2 · 8 SP · high
+- Jimmy Task #IL4DCP — “Build Home, check-ins and reminders, and integrate the app”
+- Branch: `feature/Jimmy_HomeAndReminders` · Gitee team source
+- Course: CHC5056 · L5C3-T2 · Oxford Brookes partnership · 2026-27

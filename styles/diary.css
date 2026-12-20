@@ -1,0 +1,86 @@
+/* Shared date navigation for Diet and Training. */
+.diary-title, .day-picker, .day-choice, .day-shift, .day-return {
+  display: flex; align-items: center;
+}
+.diary-title { gap: 12px; margin: 12px 0; }
+.diary-title .h1 { margin: 0 auto 0 0; font-size: 40px; }
+.diary-title .date { margin-right: 6px; }
+.diary-title button, .day-picker button {
+  justify-content: center; color: var(--pine); cursor: pointer;
+}
+.diary-title .roundbtn { width: 38px; height: 38px; }
+.day-return {
+  min-height: 38px; padding: 0 8px 0 13px; border: none; border-radius: 999px;
+  font: inherit; font-size: 13px; font-weight: 700; background: var(--mint);
+}
+.day-return .ic { width: 16px; height: 16px; }
+.day-picker {
+  border-radius: 18px; border: 1px solid var(--line); background: var(--card);
+  color: var(--pine); margin-bottom: 8px; padding: 2px;
+}
+.day-shift {
+  width: 42px; height: 40px; background: transparent; border-radius: 15px; border: 0;
+}
+.day-picker .day-shift:disabled { opacity: .33; cursor: default; }
+.day-choice {
+  flex: 1; justify-content: center; position: relative; height: 40px; gap: 7px;
+  font-size: 13px; font-weight: 700; border-radius: 14px;
+}
+.day-choice .ic { width: 17px; height: 17px; }
+.day-choice input {
+  position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0;
+  opacity: 0; cursor: pointer; margin: 0; padding: 0; font: inherit; border: none;
+}
+/* Use the native calendar across the full date label, and reveal the native
+   date field when tabbing so keyboard users see the day/month/year focus. */
+.day-choice input:not(:focus-visible)::-webkit-calendar-picker-indicator {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; cursor: pointer;
+}
+.day-choice input:focus-visible {
+  opacity: 1; background: var(--card); color: var(--pine); border-radius: 14px;
+  padding: 0 12px; outline: 2px solid var(--pine);
+}
+@media (hover: hover) {
+  .day-shift:enabled:hover, .day-choice:hover { background: var(--mint); }
+}
+.diary-empty { margin: 6px 0; border-style: solid; padding: 24px 12px; }
+.diary-empty .emptysub { font-size: 12px; margin: 5px 0 0; }
+
+/* Workout records show the actual and planned durations on the same line. */
+.training-screen .sechead { margin-top: 2px; flex-wrap: wrap; }
+.workout-log { display: grid; gap: 9px; grid-template-columns: minmax(0,1fr); }
+.diary-workout { display: block; border: 1px solid var(--line); background: var(--card); }
+.diary-workout .trhead { display: flex; align-items: center; gap: 9px; }
+.diary-workout .tricon { flex-shrink: 0; }
+.diary-activity { min-width: 0; }
+.diary-workout .trname { margin: 0; overflow-wrap: anywhere; }
+.diary-status {
+  color: var(--pine); background: var(--mint); font-size: 11px; font-weight: 700;
+  margin-left: auto; border-radius: 999px; padding: 5px 9px;
+}
+.diary-status[data-status="skipped"] { background: var(--warn-bg); color: var(--warn-ink); }
+.diary-status[data-status="planned"] { background: #E8EDF1; color: #405564; }
+.diary-metrics {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px;
+  margin: 12px 0 0; border-top: 1px solid var(--line); padding-top: 9px;
+}
+.diary-metrics dt { font-size: 11px; font-weight: 600; color: var(--sub); }
+.diary-metrics dd {
+  margin: 2px 0 0; color: var(--pine); font-size: 18px; font-weight: 750;
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.diary-metrics small { color: var(--sub); font-size: 11px; font-weight: 600; }
+.diary-workout .diary-actions { display: flex; justify-content: flex-end; margin-top: 10px; }
+.diary-workout .diary-actions .day-return { min-height: 34px; font-size: 12px; }
+.training-screen .fieldlab { display: block; }
+.training-screen .inp { font-size: 16px; }
+.training-screen .seg label span { color: #4e6255; }
+.training-screen .seg label:has(input:focus-visible) {
+  outline: 2px solid var(--pine); outline-offset: 2px; border-radius: 999px;
+}
+.training-screen .warnbar { margin-bottom: 6px; }
+@media (max-width: 360px) {
+  .diary-title .h1 { font-size: 34px; }
+  .diary-workout { padding-inline: 11px; }
+  .diary-status { font-size: 10px; padding: 4px 7px; }
+}

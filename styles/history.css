@@ -1,17 +1,15 @@
-/* Home habit title link + the habit calendar it opens.
-   The habit title button uses an inset ::after overlay for a large click target,
-   while Check in and Undo stay independent buttons above that overlay. */
+/* Home links keep Check in and Undo as separate, independently focusable buttons. */
 .habit2 { position: relative; }
 .habit-open {
   display: flex; align-items: center; gap: 2px; max-width: 100%; padding: 0;
   background: none; border: 0; text-align: left; color: inherit; font: inherit; cursor: pointer;
 }
 .habit-open::after { content: ""; position: absolute; inset: 0; border-radius: 26px; }
-.habit-open .ic { width: 15px; height: 15px; flex: none; color: #65786d; transition: transform .15s ease; }
+.habit-open .ic { width: 15px; height: 15px; flex: none; color: #65786d; }
 .habit2 .hact { position: relative; }
 .habit2 .hact button:not(:disabled) { cursor: pointer; }
 .habit-open:focus-visible { outline: none; }
-.habit-open:focus-visible::after, .history-screen button:focus-visible {
+.habit-open:focus-visible::after, .hist-screen button:focus-visible {
   outline: 2px solid #276658; outline-offset: 2px;
 }
 .habit2:has(.habit-open:hover) { border-color: #c3cfb0; }
@@ -19,29 +17,114 @@
 .content .tab { color: #53665a; }
 .content .tab.on { color: var(--pine); }
 
-/* ---------- habit calendar ---------- */
-.histcard {
-  background: #FFFDF7; border: 1px solid #F0E5D1; border-radius: 24px; padding: 14px 14px 12px; margin-top: 11px;
-  box-shadow: 0 16px 24px -22px rgba(70,50,30,.35);
+.hist-screen { padding-bottom: 18px; color: var(--pine); font-variant-numeric: tabular-nums; }
+.hist-screen button { font: inherit; cursor: pointer; color: inherit; }
+.hist-screen button:disabled { cursor: default; }
+.hist-screen button:not(.roundbtn) { border: 0; background: none; padding: 0; }
+.hist-header, .hist-month, .hist-meta, .hist-key, .hist-actions, .hist-summary {
+  display: flex; align-items: center; justify-content: space-between;
 }
-.histhead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; }
-.histhead b { font-family: var(--serif); font-size: 20px; letter-spacing: -.2px; font-weight: 700; color: #17352A; }
-.histstep { width: 30px; height: 30px; border-radius: 50%; border: 0; background: #F1E9D9; color: var(--pine); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
-.histstep .ic { width: 15px; height: 15px; }
-.histdow, .histgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-.histdow span { text-align: center; font-size: 9px; font-weight: 800; letter-spacing: .06em; color: #849287; padding-bottom: 2px; }
-.hcell { height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #3E5246; background: #F8F2E6; }
-.hcell.is-empty { background: transparent; }
-.hcell.part { background: #DFEFF3; color: #205C70; }
-.hcell.met { background: var(--pine); color: #fff; }
-.hcell.today { box-shadow: 0 0 0 2px var(--lime); }
-.histlegend { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; font-size: 9.5px; color: #637568; font-weight: 600; }
-.histlegend span { display: inline-flex; align-items: center; gap: 4px; }
-.hdot { width: 8px; height: 8px; border-radius: 3px; background: #F1E9D9; display: inline-block; }
-.hdot.met { background: var(--pine); }
-.hdot.part { background: #7FB3C3; }
-.histstats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 9px; }
-.histstats > div { background: #FFFDF7; border: 1px solid #F0E5D1; border-radius: 16px; padding: 9px 11px; min-width: 0; }
-.histstats b { display: block; font-family: var(--serif); font-size: 26px; line-height: 1; font-weight: 700; color: var(--pine); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.histstats span { display: block; font-size: 9.5px; color: var(--sub); margin-top: 2px; line-height: 1.25; overflow-wrap: anywhere; }
-.history-screen .lede { overflow-wrap: anywhere; }
+.hist-header { margin: 9px 0 0; display: grid; grid-template-columns: 1fr auto 1fr; }
+.hist-screen .hist-back, .hist-header .hist-today {
+  font-size: 14px; font-weight: 700; min-height: 40px; min-width: 58px;
+}
+.hist-screen .hist-back { display: inline-flex; align-items: center; justify-self: start; gap: 2px; }
+.hist-back .ic { width: 18px; height: 18px; margin-left: -4px; }
+.hist-header .hist-today { justify-self: end; text-align: right; }
+.hist-header .hist-today:disabled { visibility: hidden; }
+.hist-heading {
+  display: flex; align-items: baseline; flex-wrap: wrap;
+  justify-content: space-between; gap: 4px 8px; margin: 6px 0 13px;
+}
+.hist-screen .h1 { font-size: 36px; margin: 0; overflow-wrap: anywhere; }
+.hist-heading time { font-size: 12px; font-weight: 650; color: var(--sub); }
+.hist-screen .banner { margin-bottom: 10px; }
+.hist-ribbon {
+  --accent: var(--lime);
+  display: grid; place-items: center; border-radius: 24px; background: #082e26;
+  color: var(--card); padding: 4px; text-align: center;
+}
+.hist-ribbon.stretch { --accent: #e1cef9; }
+.hist-ribbon img {
+  grid-area: 1 / 1; width: clamp(172px, 24dvh, 208px); height: auto;
+  /* Reveal the illustration clockwise and keep the unfinished section dim. */
+  --dim: rgb(0 0 0 / 19%);
+  --fade: min(5%, var(--progress) / 2, (100% - var(--progress)) / 2);
+  --arc: conic-gradient(from 108deg, var(--dim), black var(--fade) calc(var(--progress) - var(--fade)),
+                         var(--dim) var(--progress));
+  -webkit-mask-image: var(--arc);
+  mask-image: var(--arc);
+}
+.hist-readout { grid-area: 1 / 1; position: relative; }
+.hist-fraction { font-size: 39px; font-weight: 750; letter-spacing: -.04em; line-height: 1.1; }
+.hist-fraction b { font-weight: 800; font-size: 1.18em; }
+.hist-fraction span { color: var(--accent); font-size: .92em; margin: 0 .08em; }
+.hist-readout strong { display: block; font-size: 12px; font-weight: 600; margin-top: 3px; }
+.hist-readout.compact .hist-fraction { font-size: 25px; }
+.hist-summary {
+  background: radial-gradient(ellipse at 98% 120%, #2f6551, transparent 64%),var(--pine);
+  color: white; padding: 15px 21px; border-radius: 24px; gap: 12px;
+}
+.hist-summary > div:first-child { min-width: 0; }
+.hist-score { font-size: 20px; color: #d8e7d6; font-weight: 700; line-height: 1; margin: 2px 0; overflow-wrap: anywhere; }
+.hist-score b { font: bold 42px/1 var(--serif); color: white; letter-spacing: -1px; }
+.hist-summary strong { font-size: 12px; color: var(--lime); overflow-wrap: anywhere; }
+.hist-ring { width: 84px; height: 84px; position: relative; flex-shrink: 0; display: grid; place-items: center; }
+.hist-ring > svg:first-child { position: absolute; inset: 0; transform: rotate(-90deg); }
+.hist-ring circle { fill: none; stroke: #ffffff25; stroke-width: 8px; }
+.hist-ring circle + circle { stroke: var(--lime); }
+.hist-ring .ic { width: 32px; height: 32px; color: var(--lime-soft); }
+.hist-calendar { background: var(--card); padding: 6px 11px 10px; border: 1px solid #f0e5d1; border-radius: 24px; margin-top: 12px; }
+.hist-screen h2 { margin: 0; font-size: 16px; letter-spacing: -.35px; }
+.hist-month .hist-step { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; }
+.hist-step:disabled { opacity: .28; }
+.hist-grid { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); justify-items: center; }
+.hist-grid > span { color: var(--sub); font-weight: 650; font-size: 11px; line-height: 24px; }
+.hist-grid .hist-day { font-weight: 650; font-size: 13px; width: 100%; height: 39px; display: grid; place-items: center; border-radius: 12px; }
+.hist-day span {
+  position: relative; width: 31px; max-width: 100%; aspect-ratio: 1;
+  display: grid; place-items: center; border-radius: 11px;
+}
+.hist-met span, .hist-key .met { background: var(--pine); color: #fff; }
+.hist-met .ic { position: absolute; width: 11px; height: 11px; bottom: -1px; right: -1px; color: var(--pine); background: var(--lime); border-radius: 50%; }
+.hist-partial span, .hist-key .partial { color: #704008; background: #ffe4a2; }
+.hist-partial span::after, .hist-key .partial::after {
+  content: ""; position: absolute; left: 50%; transform: translateX(-50%); bottom: 3px;
+  width: 9px; height: 2px; border-radius: 2px; background: #945805;
+}
+.hist-empty span, .hist-key .empty { background: #efefea; color: #53635b; }
+.hist-future span { color: #9aa39b; }
+.hist-before span { color: #747b74; }
+.hist-day[aria-pressed=true] span { outline: 2px solid #225847; outline-offset: 2px; }
+.hist-key { font-size: 11px; color: #475c50; justify-content: center; gap: 14px; margin-top: 8px; }
+.hist-key span { display: flex; align-items: center; gap: 4px; }
+.hist-key i { display: block; width: 13px; height: 13px; border-radius: 4px; position: relative; }
+.hist-key .met .ic { width: 13px; height: 13px; }
+.hist-key .partial::after { width: 7px; }
+.hist-meta { gap: 6px; padding: 10px 2px 12px; color: #4b6154; font-size: 12px; }
+.hist-meta b { color: var(--pine); font-size: 15px; }
+.hist-log { border-top: 1px solid var(--line); padding: 12px 0; }
+.hist-log ul { display: flex; gap: 7px; flex-wrap: wrap; list-style: none; padding: 0; margin: 9px 0 0; }
+.hist-log li { display: inline-flex; gap: 5px; align-items: center; background: var(--mint); border-radius: 11px; font-size: 13px; font-weight: 650; padding: 7px 11px; }
+.hist-log li .ic { width: 15px; height: 15px; }
+.hist-log p, .hist-readonly { font-size: 13px; color: #536557; margin: 8px 0 0; }
+.hist-readonly { text-align: center; }
+.hist-actions { gap: 10px; margin-top: auto; padding-top: 4px; }
+.hist-actions button:not(.roundbtn) { display: flex; align-items: center; justify-content: center; padding: 0 14px;
+  gap: 6px; font-weight: 700; font-size: 14px; border-radius: 99px; min-height: 46px; }
+.hist-actions .bigbtn:not(.roundbtn) { background: var(--pine); color: #fff; height: 46px; }
+.hist-actions .hist-undo:not(.roundbtn) { background: var(--card); border: 1px solid var(--line); min-width: 30%; }
+.hist-actions .hist-undo:disabled { opacity: .5; }
+.hist-actions .ic { height: 17px; width: 17px; }
+@media (hover:hover) {
+  .hist-day:not(:disabled):hover span, .hist-step:not(:disabled):hover { box-shadow: 0 0 0 2px #becdaa; }
+}
+@media (max-width: 360px) {
+  .hist-calendar { padding-inline: 6px; }
+  .hist-grid .hist-day { height: 36px; }
+  .hist-day span { width: 28px; }
+  .hist-screen .h1 { font-size: 30px; }
+  .hist-heading time { font-size: 11px; }
+  .hist-meta { font-size: 11px; }
+  .hist-ring { width: 74px; height: 74px; }
+}

@@ -1,13 +1,20 @@
 // Screen compositions. Each screen receives {state, ui} and returns HTML for the
 // inside of the phone (the status bar is added by app.js).
 import {
-  habitStats, habitsOnTarget, todayCalories, weekKeys, checkInsFor,
-  parseDateKey, prettyDate, REMINDER, todayCount,
+  habitStats, habitsOnTarget, todayCalories,
+  parseDateKey, prettyDate,
 } from './store.js';
 import {
   icon, button, habitCard, heroToday, artTile, tabBar, reminderSheet,
-  skipDialog, errorBanner, fieldError,
+  fieldError, esc,
 } from './components.js';
+import { DAILY_KCAL, mealPreview, formatKcal as fmt } from './form-rules.js';
+import { activityCard, dayMeals, diaryDay, diaryEmpty, diaryHeader } from './diary.js';
+import { pendingBanners } from './pending-checkins.js';
+
+import { historyScreen, greeting } from './habit-history.js';
+import { progressScreen } from './progress.js';
+export { progressScreen };
 
 const M_LABEL = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner' };
 
@@ -17,18 +24,10 @@ function shortDate(today) {
   return `${wd} ${d.getDate()}`;
 }
 
-function greeting(hour) {
-  if (hour < 12) return 'Good morning';
-  if (hour < 18) return 'Good afternoon';
-  return 'Good evening';
-}
-
 function totalWorkoutMinutes(state) {
   return state.workouts.filter((w) => w.date === state.today && w.status === 'completed')
     .reduce((s, w) => s + (Number(w.actual) || 0), 0);
 }
-
-function fmt(n) { return Number(n).toLocaleString('en-US'); }
 
 /* ------------------------------------------------------------------ 01 Tonight? no — Today */
 export function todayScreen({ state, ui }) {
@@ -55,7 +54,7 @@ export function todayScreen({ state, ui }) {
 
     ${heroToday({ met: hots.met, total: hots.total, shortDate: shortDate(state.today) })}
 
-    ${ui.banner ? errorBanner({ text: ui.banner.text, retry: !!ui.banner.retry }) : ''}
+    ${pendingBanners(state, ui)}
 
     <div class="sechead"><h2>Daily habits</h2>
       ${button({ label: '+ New habit', variant: 'new', action: 'nav', data: { to: 'new-habit' } })}
@@ -71,10 +70,42 @@ export function todayScreen({ state, ui }) {
   </div>`;
 }
 
+// Field messages stay attached to the input that needs attention.
+function invalidAttr(ui, id) {
+  return ui.formError?.id === id ? `aria-invalid="true" aria-describedby="${id}-error"` : '';
+}
+
+function issue(ui, id) {
+  if (ui.formError?.id !== id) return '';
+  return `<div id="${id}-error">${fieldError(ui.formError.msg)}</div>`;
+}
+
+export function entryActions(kind, request) {
+  const habit = kind === 'habit';
+  const saving = request?.phase === 'saving';
+  const failed = request?.phase === 'failed';
+  const confirm = request?.phase === 'confirm';
+  const label = saving ? 'Saving…' : failed ? 'Retry' : confirm ? `Replace ${request.input.type}`
+    : habit ? 'Save habit' : 'Save meal';
+  let notice = '';
+  if (failed) {
+    notice = `<div class="banner err" role="alert"><span>${esc(request.message)}</span></div>`;
+  } else if (confirm) {
+    const old = request.previous;
+    notice = `<div class="warnbar" role="status"><span>Replace today’s ${esc(old.type)}?
+      <b>${esc(old.name)}</b>${old.calories === null ? '' : ` (${fmt(old.calories)} kcal)`} will be replaced.</span></div>`;
+  }
+  const submit = button({ label, submit: true, disabled: saving,
+    action: 'save-' + kind, variant: habit ? 'primary' : 'savebtn' });
+  return `${notice}<div class="entry-buttons" aria-live="polite">
+    ${confirm ? button({ label: 'Keep editing', variant: 'quiet', action: 'cancel-replace' }) : ''}
+    ${submit}
+  </div>`;
+}
+
 /* ------------------------------------------------------------------ 02 New habit */
-export function newHabitScreen({ state, ui }) {
+export function newHabitScreen({ ui }) {
   const f = ui.forms.habit;
-  const err = (field) => (ui.formError && ui.formError.field === field) ? fieldError(ui.formError.msg) : '';
   const opt = (value, label, hint = '') => `
     <label class="opt">
       <input type="radio" name="reminder" value="${value}" ${f.reminder === value ? 'checked' : ''}>
@@ -82,7 +113,7 @@ export function newHabitScreen({ state, ui }) {
     </label>`;
 
   return `
-  <div class="content">
+  <div class="content entry-screen">
     <div class="toprow">
       ${button({ label: icon('back'), variant: 'roundbtn', action: 'nav', data: { to: 'today' }, ariaLabel: 'Back to Today' })}
       <span class="date">NEW HABIT</span><span style="width:34px"></span>
@@ -90,31 +121,35 @@ export function newHabitScreen({ state, ui }) {
     <h1 class="h1" style="font-size:36px;margin-top:18px">Small steps,<br>every day.</h1>
     <p class="lede">Name it, choose a daily target, pick when to be reminded.</p>
 
-    <label class="fieldlabel" for="habitName">HABIT NAME</label>
-    <input class="input ${ui.formError && ui.formError.field === 'name' ? 'invalid' : ''}" id="habitName" name="habitName"
-      data-bind="habit.name" value="${f.name.replace(/"/g, '&quot;')}" placeholder="e.g. Drink Water" autocomplete="off" spellcheck="false">
-    ${err('name')}
-    <div class="helper">We’ll trim extra spaces. Two habits cannot share a name.</div>
+    <form class="entry-form" data-entry="habit" novalidate>
+      <label class="fieldlabel" for="habitName">Habit name</label>
+      <input class="input" id="habitName" name="habitName" required ${invalidAttr(ui, 'habitName')}
+        data-bind="habit.name" value="${esc(f.name)}" placeholder="e.g. Drink Water" autocomplete="off" spellcheck="false">
+      ${issue(ui, 'habitName')}
+      <div class="helper">Choose a name you haven’t used yet.</div>
 
-    <label class="fieldlabel" for="habitTarget">DAILY TARGET</label>
-    <div class="stepper">
-      <button type="button" class="stepbtn" data-action="step-target" data-delta="-1" aria-label="Decrease target">−</button>
-      <div class="steppan"><b>${Number(f.target) || 1}</b><span>times a day</span></div>
-      <button type="button" class="stepbtn" data-action="step-target" data-delta="1" aria-label="Increase target">+</button>
-    </div>
-    ${err('target')}
+      <label class="fieldlabel" for="habitTarget">Daily target</label>
+      <div class="stepper">
+        <button type="button" class="stepbtn" data-action="step-target" data-delta="-1" aria-label="Decrease target">−</button>
+        <div class="steppan">
+          <input id="habitTarget" inputmode="numeric" data-bind="habit.target" value="${esc(f.target)}"
+            type="text" autocomplete="off" required ${invalidAttr(ui, 'habitTarget')}>
+          <span>per day</span>
+        </div>
+        <button type="button" class="stepbtn" data-action="step-target" data-delta="1" aria-label="Increase target">+</button>
+      </div>
+      ${issue(ui, 'habitTarget')}
 
-    <span class="fieldlabel">REMIND ME</span>
-    <div class="options">
-      ${opt('none', 'No reminder', 'Default')}
-      ${opt('meal', 'After a meal')}
-      ${opt('workout', 'After a workout')}
-    </div>
-
-    <div class="helper" style="margin-top:10px">You can still tap <b style="color:var(--ink)">Check in</b> from Home at any time.</div>
-
-    ${button({ label: 'Save habit', variant: 'primary', action: 'save-habit' })}
-    <div style="height:24px"></div>
+      <span class="fieldlabel" id="reminder-label">Remind me</span>
+      <div class="options" id="reminder" role="radiogroup" aria-labelledby="reminder-label" ${invalidAttr(ui, 'reminder')}>
+        ${opt('none', 'No reminder', 'Default')}
+        ${opt('meal', 'After a meal')}
+        ${opt('workout', 'After a workout')}
+      </div>
+      ${issue(ui, 'reminder')}
+      <div class="helper">You can always check in from Today.</div>
+      <div data-entry-actions>${entryActions('habit', ui.request)}</div>
+    </form>
   </div>`;
 }
 
@@ -136,107 +171,118 @@ export function reminderPreviewScreen({ state, ui }) {
 }
 
 /* ------------------------------------------------------------------ 04 Diet */
+export function mealNotice(state, draft) {
+  const { previous, projected } = mealPreview(state, draft.mealType, draft.calories);
+  const preview = projected > DAILY_KCAL && draft.calories.trim() !== '' && projected !== todayCalories(state)
+    ? `<div class="warnbar">This meal would put you ${fmt(projected - DAILY_KCAL)} kcal over your daily target.</div>`
+    : '';
+  const editing = previous ? `Today’s ${previous.type} is already logged. You can replace it.` : '';
+  return `${editing ? `<div class="helper">${editing}</div>` : ''}${preview}`;
+}
+
 export function dietScreen({ state, ui }) {
-  const total = todayCalories(state);
-  const target = 2000;
-  const pct = Math.min(100, Math.round((total / target) * 100));
-  const meals = state.meals.filter((m) => m.date === state.today);
-  const rows = meals.map((m) => `
+  const { date, editable } = diaryDay(state, ui);
+  const { meals, total } = dayMeals(state, date);
+  const pct = Math.min(100, total / DAILY_KCAL * 100);
+  const rows = meals.map(m => `
     <div class="meal"><span class="mpill ${m.type === 'breakfast' ? 'mb' : m.type === 'lunch' ? 'ml' : 'md'}">${M_LABEL[m.type].toUpperCase()}</span>
-      <span class="mname">${escapeText(m.name)}</span><span class="mcal">${m.calories === null ? '—' : fmt(m.calories) + ' kcal'}</span></div>`).join('');
-  const f = ui.forms.meal;
-  const seg = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner']].map(([v, l]) =>
-    `<label><input type="radio" name="mealType" value="${v}" ${f.mealType === v ? 'checked' : ''}><span>${l}</span></label>`).join('');
+      <span class="mname">${esc(m.name)}</span>
+      <span class="mcal">${m.calories === null ? '<span aria-label="Calories not entered">—</span>' : fmt(m.calories) + ' kcal'}</span>
+      ${editable ? button({ label: 'Edit', variant: 'meal-edit', action: 'edit-meal', data: { type: m.type }, ariaLabel: 'Edit ' + m.type }) : ''}
+    </div>`).join('');
+  const missing = meals.filter(m => m.calories === null).length;
+  const status = total > DAILY_KCAL ? 'Over target' : total === DAILY_KCAL ? 'Target reached'
+    : editable ? `${fmt(DAILY_KCAL - total)} kcal left`
+    : !meals.length ? 'No entries' : missing ? 'Partial total' : 'Below target';
 
   return `
-  <div class="content">
-    <div class="minitop">
-      ${button({ label: icon('back'), variant: 'roundbtn', action: 'nav', data: { to: 'today' }, ariaLabel: 'Back to Today' })}
-      <span class="date">TODAY · 19 DEC</span><span style="width:34px"></span>
-    </div>
-    <h1 class="h1" style="margin-top:12px">Diet</h1>
+  <div class="content entry-screen diet-screen">
+    ${diaryHeader('Diet', date, state.today)}
+    ${editable ? pendingBanners(state, ui) : ''}
 
-    <div class="calcard">
-      <div class="kicker" style="color:#BBD2C1">CALORIES TODAY</div>
-      <div class="calrow"><b>${fmt(total)}</b><span>/ ${fmt(target)} kcal</span></div>
+    <div class="calcard" aria-live="polite">
+      <div class="kicker" style="color:#BBD2C1">${editable ? 'CALORIES TODAY' : 'CALORIES LOGGED'}</div>
+      <div class="calrow"><b>${fmt(total)}</b><span>/ ${fmt(DAILY_KCAL)} kcal</span></div>
       <div class="calbar"><i style="width:${pct}%"></i></div>
-      <div class="calfoot"><span>Breakfast + lunch${meals.length > 2 ? ' + more' : ''}</span><span>${fmt(Math.max(target - total, 0))} left</span></div>
+      <div class="calfoot"><span>${missing ? `${missing} without calories` : 'Daily target'}</span><b>${status}</b></div>
     </div>
+    ${total > DAILY_KCAL ? `<div class="warnbar" role="status">Saved meals are ${fmt(total - DAILY_KCAL)} kcal over your daily target.</div>` : ''}
 
-    <div class="sechead"><h2>Meals</h2><span style="font-size:11px;color:#5B6D61">${meals.length} logged</span></div>
-    <div style="padding:0 2px">${rows || '<div class="helper" style="margin:8px 2px">No meals logged today yet.</div>'}</div>
-
-    <div class="formcard" style="margin-top:9px">
-      <h3>Add a meal</h3>
-      <div class="seg">${seg}</div>
-      <label class="fieldlab" for="foodName">FOOD NAME</label>
-      <input class="inp" id="foodName" data-bind="meal.foodName" value="${escapeAttr(f.foodName)}" placeholder="e.g. Porridge" autocomplete="off">
-      <label class="fieldlab" for="calories">CALORIES <span style="letter-spacing:0;font-weight:600;color:#8A9A8E">(optional)</span></label>
-      <input class="inp" id="calories" data-bind="meal.calories" value="${escapeAttr(f.calories)}" placeholder="e.g. 350" inputmode="numeric" autocomplete="off">
-      <div class="helper" style="margin-top:4px">Leave blank if you’re not sure — it won’t add to the total.</div>
-      ${ui.formError ? fieldError(ui.formError.msg) : ''}
-      ${button({ label: 'Save meal', variant: 'savebtn', action: 'save-meal' })}
-    </div>
+    <div class="sechead"><h2>Meals</h2><span class="helper">${meals.length} logged</span></div>
+    <div class="meal-log">${rows || (editable ? '<div class="helper">No meals logged today. Add your first meal below.</div>' : diaryEmpty('diet'))}</div>
+    ${editable ? mealForm(state, ui) : ''}
     ${tabBar('diet')}
   </div>`;
 }
 
+function mealForm(state, ui) {
+  const f = ui.forms.meal;
+  const seg = Object.entries(M_LABEL).map(([v, label]) =>
+    `<label><input type="radio" name="mealType" value="${v}" ${f.mealType === v ? 'checked' : ''}><span>${label}</span></label>`).join('');
+  return `
+    <form class="formcard entry-form" data-entry="meal" novalidate>
+      <h3>Log a meal</h3>
+      <div class="seg" id="mealType" role="radiogroup" aria-label="Meal type" ${invalidAttr(ui, 'mealType')}>${seg}</div>
+      ${issue(ui, 'mealType')}
+      <label class="fieldlab" for="foodName">Food name</label>
+      <input class="inp" id="foodName" data-bind="meal.foodName" value="${esc(f.foodName)}" placeholder="e.g. Porridge" autocomplete="off" required ${invalidAttr(ui, 'foodName')}>
+      ${issue(ui, 'foodName')}
+      <label class="fieldlab" for="calories">Calories (kcal) <span>(optional)</span></label>
+      <input class="inp" id="calories" data-bind="meal.calories" value="${esc(f.calories)}" placeholder="e.g. 350" inputmode="decimal" autocomplete="off" ${invalidAttr(ui, 'calories')}>
+      ${issue(ui, 'calories')}
+      <div class="helper">Leave blank to exclude this meal from the total.</div>
+      <div data-meal-notice aria-live="polite">${mealNotice(state, f)}</div>
+      <div data-entry-actions>${entryActions('meal', ui.request)}</div>
+    </form>`;
+}
+
 /* ------------------------------------------------------------------ 05 Training */
 export function trainingScreen({ state, ui }) {
-  const list = state.workouts.filter((w) => w.date === state.today);
-  const main = list.find((w) => w.status === 'completed') || list[0];
+  const { date, editable } = diaryDay(state, ui);
+  const list = state.workouts.filter(w => w.date === date);
+  const minutes = list.reduce((sum, w) => w.status === 'completed' ? sum + Number(w.actual) : sum, 0);
+  // Today's planned sessions get a completion entry that reuses the record ID.
+  const cards = list.map((w) => activityCard(w, editable && w.status === 'planned'
+    ? button({ label: 'Log actual', variant: 'day-return', action: 'complete-workout',
+        data: { id: w.id }, ariaLabel: `Log actual minutes for ${w.name}` })
+    : '')).join('');
+  const empty = editable
+    ? '<div class="helper">No activity logged today yet.</div>'
+    : diaryEmpty('training');
+  return `
+  <div class="content entry-screen training-screen">
+    ${diaryHeader('Training', date, state.today)}
+    ${editable ? pendingBanners(state, ui) : ''}
+    <div class="sechead">
+      <h2>Workouts</h2><span class="helper">${list.length} logged · ${minutes} min completed</span>
+    </div>
+    <div class="workout-log">${cards || empty}</div>
+    ${editable ? workoutForm(ui, list.length) : ''}
+    ${tabBar('training')}
+  </div>`;
+}
+
+function workoutForm(ui, count) {
   const f = ui.forms.workout;
   const seg = [['aerobic', 'Aerobic'], ['anaerobic', 'Anaerobic']].map(([v, l]) =>
     `<label><input type="radio" name="activityType" value="${v}" ${f.activityType === v ? 'checked' : ''}><span>${l}</span></label>`).join('');
-
-  let mainCard = '';
-  if (main) {
-    const diff = main.actual !== null && main.planned !== null ? main.planned - main.actual : null;
-    mainCard = `
-    <div class="trcard">
-      <div class="trcard-left">
-        <div class="trhead" style="display:flex;align-items:center;gap:9px">
-          <div class="tricon">${icon('dumbbell')}</div>
-          <div><div class="trname">${escapeText(main.name)}</div><div class="trsub">${main.type === 'aerobic' ? 'Aerobic' : 'Anaerobic'}${main.status === 'skipped' ? ' · skipped' : main.actual === null ? ' · planned' : ' · completed'}</div></div>
-        </div>
-        <div class="trnums">
-          <div><b>${main.planned === null ? '—' : main.planned}</b><span>PLANNED</span></div>
-          <div><b>${main.actual === null ? '—' : main.actual}</b><span>DONE</span></div>
-          <div class="diff"><b>${diff === null ? '—' : (diff > 0 ? '−' : diff < 0 ? '+' : '') + Math.abs(diff)}</b><span>${diff === null ? 'NO PLAN' : diff > 0 ? 'BEHIND PLAN' : diff < 0 ? 'AHEAD' : 'ON PLAN'}</span></div>
-        </div>
-      </div>
-    </div>`;
-  } else {
-    mainCard = `<div class="helper" style="margin:10px 2px">No activity logged today yet.</div>`;
-  }
-
   return `
-  <div class="content">
-    <div class="minitop">
-      ${button({ label: icon('back'), variant: 'roundbtn', action: 'nav', data: { to: 'today' }, ariaLabel: 'Back to Today' })}
-      <span class="date">TODAY · 19 DEC</span><span style="width:34px"></span>
-    </div>
-    <h1 class="h1" style="margin-top:12px">Training</h1>
-    ${mainCard}
-
     <div class="formcard" style="margin-top:12px">
-      <h3>${list.length ? 'Add an activity' : 'Log an activity'}</h3>
+      <h3>${count ? 'Add an activity' : 'Log an activity'}</h3>
       <div class="seg pine">${seg}</div>
       <label class="fieldlab" for="activityName">ACTIVITY NAME</label>
-      <input class="inp" id="activityName" data-bind="workout.name" value="${escapeAttr(f.name)}" placeholder="e.g. Riverside run" autocomplete="off">
+      <input class="inp" id="activityName" data-bind="workout.name" value="${esc(f.name)}" placeholder="e.g. Riverside run" autocomplete="off">
       <div class="two">
         <div><label class="fieldlab" for="plannedMin">PLANNED (MIN)</label>
-          <input class="inp" id="plannedMin" data-bind="workout.planned" value="${escapeAttr(f.planned)}" placeholder="e.g. 30" inputmode="numeric"></div>
+          <input class="inp" id="plannedMin" data-bind="workout.planned" value="${esc(f.planned)}" placeholder="e.g. 30" inputmode="numeric"></div>
         <div><label class="fieldlab" for="actualMin">ACTUAL (MIN)</label>
-          <input class="inp" id="actualMin" data-bind="workout.actual" value="${escapeAttr(f.actual)}" placeholder="e.g. 20" inputmode="numeric"></div>
+          <input class="inp" id="actualMin" data-bind="workout.actual" value="${esc(f.actual)}" placeholder="e.g. 20" inputmode="numeric"></div>
       </div>
       ${ui.formError ? fieldError(ui.formError.msg) : ''}
       ${button({ label: 'Save activity', variant: 'savebtn', action: 'save-workout' })}
     </div>
 
-    <div class="warnbar">${icon('clock')}<div><b>Skip this workout?</b> If you enter 0 minutes we ask first.</div></div>
-    ${tabBar('training')}
-  </div>`;
+    <div class="warnbar">${icon('clock')}<div><b>Skip this workout?</b> If you enter 0 minutes we ask first.</div></div>`;
 }
 
 /* ------------------------------------------------------------------ 06 States */
@@ -278,119 +324,13 @@ export function statesScreen({ state, ui }) {
     </div>
 
     <div class="democtl">
-      <div class="democtl-row"><b>Demo controls</b><span>mock store</span></div>
+      <div class="democtl-row"><b>Demo controls</b><span>localStorage</span></div>
       <label class="democtl-check"><input type="checkbox" data-action="toggle-fail" ${state.debug && state.debug.failNextCheckIn ? 'checked' : ''}> Next check-in fails (to see Retry)</label>
       <button type="button" class="democtl-btn" data-action="reset-demo">Reset sample data</button>
     </div>
     <div style="margin-top:auto;padding-bottom:14px;font-size:10px;letter-spacing:.1em;color:#7C8D82;font-weight:700">CHECK-IN → SAVE → RECHECK: THE SAME RULES EVERYWHERE</div>
   </div>`;
 }
-
-/* ------------------------------------------------------------------ Progress (extra route for the tabbar) */
-export function progressScreen({ state, ui }) {
-  const days = weekKeys(state.today);
-  const d = parseDateKey(days[0]);
-  const wd = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
-  const range = `${days[0].slice(8)} ${['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][d.getMonth()]} – ${days[6].slice(8)} ${['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][parseDateKey(days[6]).getMonth()]}`;
-
-  const rows = state.habits.map((h) => {
-    const counts = days.map((k) => checkInsFor(state, h.id, k).length);
-    const st = habitStats(state, h.id);
-    const bars = days.map((k, i) => {
-      const hit = counts[i] >= h.dailyTarget;
-      return `<div class="pcol"><div class="pbar"><i style="height:${Math.min(100, Math.round((counts[i] / h.dailyTarget) * 100))}%" class="${hit ? 'hit' : ''}"></i></div><span class="${k === state.today ? 'on' : ''}">${wd[parseDateKey(k).getDay()][0]}</span></div>`;
-    }).join('');
-    return `<div class="progcard">
-      <div class="proghead"><span class="hname2">${escapeText(h.name)}</span><span class="chip2"><b>${st.weekDays}</b> / 7 days this week</span></div>
-      <div class="pbars">${bars}</div>
-      <div class="goalrow"><span class="gl">Goal days</span><span class="chip2"><b>${st.monthDays}</b> days this month</span></div>
-    </div>`;
-  }).join('');
-
-  return `
-  <div class="content">
-    <div class="toprow"><span class="date">${range}</span><span class="avatar">JA</span></div>
-    <h1 class="h1">Progress</h1>
-    <p class="lede">Days on target · one day counts once, even 4/3.</p>
-    ${rows || '<div class="helper">No habits yet.</div>'}
-    ${tabBar('progress')}
-  </div>`;
-}
-
-/* ------------------------------------------------------------------ Habit calendar (opened from a habit name) */
-export function historyScreen({ state, ui }) {
-  const entry = ui.history;
-  const habit = entry && state.habits.find((h) => h.id === entry.id);
-  if (!entry || !habit) return todayScreen({ state, ui });
-
-  const month = entry.month || state.today.slice(0, 7);
-  const [y, m] = month.split('-').map(Number);
-  const first = new Date(y, m - 1, 1);
-  const offset = (first.getDay() + 6) % 7; // Monday-first calendar
-  const totalDays = new Date(y, m, 0).getDate();
-  const monthLabel = first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-
-  const counts = new Map();
-  for (const c of state.checkIns) {
-    if (c.habitId === habit.id && c.localDate.startsWith(month + '-')) {
-      counts.set(c.localDate, (counts.get(c.localDate) || 0) + 1);
-    }
-  }
-
-  let metDays = 0;
-  const cells = [];
-  for (let i = 0; i < offset; i += 1) cells.push('<span class="hcell is-empty" aria-hidden="true"></span>');
-  for (let day = 1; day <= totalDays; day += 1) {
-    const key = `${month}-${String(day).padStart(2, '0')}`;
-    const n = counts.get(key) || 0;
-    const hit = n >= habit.dailyTarget;
-    if (hit) metDays += 1;
-    const cls = hit ? 'met' : n > 0 ? 'part' : '';
-    cells.push(`<span class="hcell ${cls}${key === state.today ? ' today' : ''}" aria-label="${day} ${monthLabel}: ${n} of ${habit.dailyTarget}">${day}</span>`);
-  }
-  for (let i = 0; i < (7 - ((offset + totalDays) % 7)) % 7; i += 1) cells.push('<span class="hcell is-empty" aria-hidden="true"></span>');
-
-  const cue = habit.reminder === 'meal' ? 'After a meal'
-    : habit.reminder === 'workout' ? 'After a workout' : 'No reminder';
-  // Always read today's records from state directly — `counts` only contains
-  // the month being viewed, so switching the calendar month must not change
-  // the "today" summary card (reviewer feedback 2026-12-20).
-  const todayN = todayCount(state, habit.id);
-
-  return `
-  <div class="content history-screen">
-    <div class="toprow">
-      ${button({ label: icon('back'), variant: 'roundbtn', action: 'history-back', ariaLabel: 'Back to Today' })}
-      <span class="date">HABIT HISTORY</span><span style="width:34px"></span>
-    </div>
-    <h1 class="h1" style="font-size:38px;margin-top:10px">${escapeText(habit.name)}</h1>
-    <p class="lede">${habit.dailyTarget} ${habit.dailyTarget === 1 ? 'time' : 'times'} a day · ${cue}</p>
-
-    <div class="histcard">
-      <div class="histhead">
-        <button type="button" class="histstep" data-action="history-month" data-delta="-1" aria-label="Previous month">${icon('back')}</button>
-        <b>${monthLabel}</b>
-        <button type="button" class="histstep" data-action="history-month" data-delta="1" aria-label="Next month">${icon('chev')}</button>
-      </div>
-      <div class="histdow">${['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'].map((d) => `<span>${d}</span>`).join('')}</div>
-      <div class="histgrid">${cells.join('')}</div>
-      <div class="histlegend">
-        <span><i class="hdot met"></i>Goal met</span>
-        <span><i class="hdot part"></i>Below target</span>
-        <span><i class="hdot"></i>No check-in</span>
-      </div>
-    </div>
-
-    <div class="histstats">
-      <div><b>${metDays}</b><span>goal days · ${monthLabel}</span></div>
-      <div><b>${todayN} / ${habit.dailyTarget}</b><span>today · ${todayN >= habit.dailyTarget ? 'goal met' : 'in progress'}</span></div>
-    </div>
-    ${tabBar('today')}
-  </div>`;
-}
-
-function escapeText(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-function escapeAttr(s) { return escapeText(s).replace(/"/g, '&quot;'); }
 
 export function screenFor(route, ctx) {
   switch (route) {

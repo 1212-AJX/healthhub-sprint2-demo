@@ -59,7 +59,7 @@ button.arttile{border:0;padding:0;font:inherit;color:inherit;text-align:left;cur
 .bigbtn{border:0;width:100%;font-family:inherit;cursor:pointer;}
 
 /* ---------- new states / helpers ---------- */
-.hact { margin-left: auto; display: grid; gap: 2px; justify-items: stretch; }
+.hact { margin-left: auto; display: grid; gap: 2px; }
 .hact .checkbtn { margin-left: 0; font-size: 14px; min-width: 96px; }
 .undobtn {
   min-height: 30px; padding: 0 10px; border: 0; background: none; color: var(--pine);
@@ -155,10 +155,68 @@ body.app-body.clean-mode{
   .app-standalone .content{overflow-y:auto;}
 }
 
-/* ---------- layout hardening from the integrated revision ---------- */
+/* AC1 and AC3 use the existing phone, field and button styles. */
 .phone .content { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
 .phone .content > * { flex-shrink: 0; }
+.entry-form { margin: 8px 0 14px; }
+.entry-form .fieldlab, .entry-form .fieldlabel {
+  display: block; font-size: 11px; text-transform: uppercase;
+}
+.entry-form .fieldlab span { color: var(--sub); font-weight: 600; }
+.entry-form .helper, .entry-form .formerror, .entry-form .warnbar {
+  font-size: 12px; line-height: 1.4; overflow-wrap: anywhere;
+}
+.entry-form .inp, .entry-form .input { font-size: 16px; }
+.entry-form input::placeholder { color: #677767; }
+.entry-form .seg label span, .entry-form .opt small { color: #4E6255; }
+.entry-form .opt:has(input:focus-visible), .entry-form .seg label:has(input:focus-visible),
+.entry-screen button:focus-visible, .entry-form .stepper:focus-within {
+  outline: 2px solid var(--pine); outline-offset: 2px;
+}
+.entry-form input[aria-invalid=true], .entry-form .stepper:has(input[aria-invalid=true]) {
+  border-color: var(--err-ink); background: #FFF8F3;
+}
+.entry-form input:focus { border-color: var(--pine); }
+.entry-form .steppan { min-width: 0; align-items: center; }
+.entry-form .steppan span { white-space: nowrap; }
+#habitTarget {
+  width: 4.5ch; min-width: 2ch; max-width: 55%; padding: 0 2px; border: 0;
+  border-bottom: 1px solid var(--line); outline: none; text-align: center;
+  background: transparent; font: inherit; color: var(--ink); font-size: 26px; font-weight: 800;
+}
+#habitTarget:focus { border-color: var(--pine); }
+#habitTarget[aria-invalid=true] { border-color: var(--err-ink); }
+.entry-form .stepbtn { cursor: pointer; flex: 0 0 40px; }
+.entry-form .banner, .entry-buttons { margin-top: 12px; }
+.entry-form [data-entry-actions] { scroll-margin-block: 10px; }
+.entry-form :is(input, button) { scroll-margin-block: 12px; }
+.entry-form:has([data-action="cancel-replace"]) [data-meal-notice] .helper { display: none; }
+.entry-buttons { display: flex; align-items: center; gap: 10px; }
+.entry-buttons .quiet { font-size: 13px; min-width: 38%; cursor: pointer; }
+.entry-buttons .savebtn { margin-top: 0; }
+.entry-form button:disabled { cursor: wait; }
+.entry-form button[type=submit]:disabled::before {
+  content: ""; width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid currentColor; border-right-color: transparent;
+  margin-right: 8px; animation: saving .7s linear infinite;
+}
+@keyframes saving { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) {
+  .entry-form button[type=submit]:disabled::before { animation: none; }
+}
+.meal-log { padding: 0 2px; }
+.meal-edit {
+  border: 0; background: transparent; color: var(--pine); font: inherit;
+  font-size: 12px; font-weight: 700; cursor: pointer; padding: 5px 2px; text-decoration: underline;
+}
+.diet-screen .calrow, .diet-screen .calfoot { flex-wrap: wrap; }
+.diet-screen .calrow b, .diet-screen .meal .mcal, .meal .mname, .entry-screen .warnbar,
 .hname2, .hsub2, .toast .tmsg, .sbody { overflow-wrap: anywhere; min-width: 0; }
+.diet-screen .meal .mcal { flex-shrink: 0; max-width: 40%; white-space: normal; text-align: right; }
+.diet-screen .meal { gap: 7px; padding: 5px 0; }
+.diet-screen .formcard { margin-bottom: 4px; }
+.diet-screen .calfoot { font-size: 11px; }
+.diet-screen .warnbar { margin-top: 8px; }
 .habit-info { min-width: 0; }
 .habit-info .hsub2 { color: var(--sub); font-size: 13px; }
 .habit-info .hname2 { font-size: 18px; }
@@ -172,6 +230,7 @@ body.app-body.clean-mode{
 .phone .goalrow { flex-wrap: wrap; }
 .phone .toast .tmsg { max-height: 5.5em; overflow: auto; }
 .phone .sheet { max-height: 100%; overflow: auto; }
+.sidecard .helper a { color: var(--pine); }
 @media (max-width: 430px) {
   .dev-mode .phone, .app-side { width: 100%; min-width: 0; }
   .dev-mode .phone { max-height: 100dvh; border-radius: var(--radius-card); }
@@ -188,5 +247,11 @@ body.app-body.clean-mode{
   .phone .habit-info { flex: 1 0 95px; }
   .habit2 .goalrow .gl .ic { display: none; }
   .habit-info .hsub2, .habit-cue { font-size: 11.5px; }
+  .entry-form .seg label span { font-size: 11px; }
+  .entry-form.formcard { padding-inline: 10px; }
+  .entry-form .stepper { padding-inline: 4px; }
+  .entry-form .stepbtn { flex-basis: 35px; }
+  .entry-buttons .quiet { padding-inline: 0; font-size: 12px; }
+  .entry-buttons .savebtn { font-size: 13px; }
   .tab { padding-inline: 10px; }
 }

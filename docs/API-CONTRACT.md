@@ -1,12 +1,10 @@
-# API contract — what Jimmy's Home / check-ins / reminders need from Lan
+# API / adapter contract — after Sprint 2 integration
 
-**Status:** draft v1 (2026-12-19) — for 兰 Alex to confirm / rename to his real API.
-The app is already running against `src/store.js` (mock). When Lan's interface is ready, map his shape
-onto this contract in one adapter — no screen edits needed.
+**Status:** integrated 20 December 2026. The normal app (`/`) now writes through **`src/real-store.js`** (Lan's `Task-Alex` handover @ `827f4d4`, branch `feature/Alex_StorageAndRecoveryTask`). `src/store.js` is kept for pure helpers/selectors and for the fixed demo/test seeds. This file describes the contract actually consumed by the frontend now.
 
-Source of truth for behaviour: `rules.docx` BR01–BR18 (attached to **#IL46X7**) and the leader's 详细分工.
+## 1. State shape read by the UI
 
-## 1. Data shapes (minimum fields the front end reads)
+`store.getState()` returns the same shape for the real adapter and mock seeds:
 
 ```ts
 type Reminder = 'none' | 'meal' | 'workout';
@@ -14,98 +12,76 @@ type Reminder = 'none' | 'meal' | 'workout';
 interface Habit {
   id: string;
   name: string;
-  dailyTarget: number;              // positive integer (3 for Drink Water)
-  reminder: Reminder;               // ★ ONE of three — not two independent booleans (BR03)
-  createdAt: string;                // 'YYYY-MM-DD' (local date)
+  dailyTarget: number;   // positive integer
+  reminder: Reminder;    // one of three — never two booleans (BR03)
+  icon: 'drop' | 'stretch' | 'spark';
+  createdAt: string;     // YYYY-MM-DD local
+  operationId?: string;  // create idempotency
 }
-
-interface CheckIn {
-  id: string;                       // record id — Undo removes by this id (BR13–BR15)
-  habitId: string;
-  localDate: string;                // 'YYYY-MM-DD' of the original attempt (BR12)
-  time: string;                     // 'HH:mm' shown on the progress timeline
-  operationId: string;              // same on retry; a repeated request writes once (BR12)
-}
-
-interface Meal {
-  id: string;
-  date: string;                     // 'YYYY-MM-DD'
-  type: 'breakfast' | 'lunch' | 'dinner';
-  name: string;
-  calories: number | null;          // null = blank → contributes 0 to total
-}
-
-interface Workout {
-  id: string;
-  date: string;
-  type: 'aerobic' | 'anaerobic';
-  name: string;
-  planned: number | null;           // minutes
-  actual: number | null;            // 0 with a plan = Skipped (after confirm)
-  status: 'planned' | 'completed' | 'skipped';
-}
+interface CheckIn { id: string; habitId: string; localDate: string; time: string; operationId: string; }
+interface Meal { id: string; date: string; type: 'breakfast' | 'lunch' | 'dinner'; name: string; calories: number | null; operationId?: string; }
+interface Workout { id: string; date: string; type: 'aerobic' | 'anaerobic'; name: string; planned: number | null; actual: number | null; status: 'planned' | 'completed' | 'skipped'; }
 ```
 
-## 2. Outcome enum — this is what decides whether a reminder appears
+`state.today` is the local date (`YYYY-MM-DD`). `state.checkIns` is the source of truth for Today counts, habit calendars and the week/month progress screens.
+
+## 2. Save outcomes that drive reminders
 
 ```ts
 type SaveKind =
-  | 'meal_added'               // → may prompt after-meal habits
-  | 'meal_edited'              // same-day same meal-type replace = edit → NO reminder (BR07)
+  | 'meal_added'               // new meal → may queue after-meal habits still under target
+  | 'meal_edited'              // same-day same-type replace → NO reminder (BR07)
   | 'workout_planned'          // plan only → NO reminder
-  | 'workout_first_completed'  // first save with actual > 0 → may prompt workout habits (BR08)
-  | 'workout_skipped'          // 0 min → Skipped → NO reminder
-  | 'workout_edited';          // edit after completion → NO reminder (BR08)
+  | 'workout_first_completed'  // first completion / plan completed with actual > 0 → may queue after-workout habits
+  | 'workout_skipped'          // 0 actual with plan → NO reminder
+  | 'workout_edited';          // editing a completed result → NO reminder
 ```
 
-Rules in one line (BR09): `prompt each linked habit once per qualifying activity, only when its reminder
-setting matches and today's count < target`. Each habit answers independently (`Check in` / `Not now`).
-`Not now` only closes that prompt. `Undo` itself never triggers a prompt.
+Only a **successful new meal** or **successful first completion** can prompt. Reminder eligibility is also filtered by matching `reminder` and `todayCount < dailyTarget`. Not now closes the current prompt only. Edits, plan-only, skip and failed saves never prompt. (BR08/BR09)
 
-## 3. Methods
+## 3. Methods on the real adapter (`src/real-store.js`)
 
-| purpose | call (suggested) | returns |
-|---|---|---|
-| read habits | `listHabits()` | `Habit[]` |
-| read today's records | `listToday(date)` | `{ habits, checkIns, meals, workouts }` (or separate reads) |
-| create habit | `createHabit({ name, dailyTarget, reminder })` | `{ ok:true, habit }` or `{ ok:false, error:'name_empty'\|'name_duplicate'\|'target_invalid' }` |
-| save meal | `saveMeal({ type, name, calories })` | `{ ok:true, kind:'meal_added'\|'meal_edited', record:Meal }` |
-| save workout | `saveWorkout({ id?, type, name, planned, actual })` | `{ ok:true, kind:SaveKind, record:Workout }` **or** `{ ok:false, error:'skip_confirm_required' }` when actual=0 with a plan |
-| first check-in | `checkIn({ habitId, operationId, localDate })` | `{ ok:true, record:CheckIn, duplicate?:true }` or `{ ok:false, error:'checkin_save_failed' }` |
-| retry check-in | `checkIn(<same payload>)` | **reuse the same operationId + localDate** → either returns the same record or creates exactly once |
-| undo latest today | `undoLast(habitId)` → `undoCheckIn(checkInId)` | `{ ok:true, record }` / `{ ok:false, error:'nothing_to_undo' }` |
-| test hook (mock only) | `setDebug({ failNextCheckIn })` | for the Error + Retry state |
+`createRealStore({ storageKey?, today?, storage? })` / `getRealStore()` expose:
 
-### What I do with each field
+| Method | Behaviour |
+| --- | --- |
+| `getState()` | current state object; reads come from here |
+| `refreshDay()` | compares device date to `state.today`; new local day updates today and returns true; history is kept |
+| `createHabit({ name, dailyTarget, reminder, operationId? })` (alias `addHabit` accepting `target` too) | validates via `form-rules`; duplicate operationId returns existing habit; returns `{ok, habit}` or validation errors |
+| `saveMeal({ type, name, calories, operationId? })` | validates; same-day same-type = edit; commit only after storage accepts; returns `{ok, record, kind: meal_added \| meal_edited}` or `{ok:false, error:'storage_failed'\|...}` |
+| `saveWorkout({ id?, type, name, planned, actual, skipConfirmed? })` | plan / skip / first-completed / edited; past-day edit → `past_day_not_supported`; **pass `id` to complete an existing planned session in place**; storage failure returns no kind |
+| `checkIn({ habitId, operationId, localDate? })` | new check-in only for today; idempotent by operationId; failed attempt is remembered in memory so same operationId + localDate can be retried, including after midnight; invalid requests → `invalid_checkin`; failed write → `checkin_save_failed` |
+| `undoLast(habitId)` / `undoById(checkInId)` | removes that saved record today, recalculates from remaining rows; failed storage write returns `storage_failed` and leaves records; today only |
+| `setDebug({ failNextCheckIn })` | makes only the next check-in fail (consumed by test); used by workbench |
+| `reset()` | reseeds the active mode (used by **Reset sample data**; in real mode this replaces real records with today's sample) |
+| `subscribe(fn)` / `storageOK()` | reserved helpers; current UI re-renders after actions |
 
-- `kind` → **only** `meal_added` / `workout_first_completed` can create a prompt.
-- `checkIn().record.id` → passed back to `undoCheckIn(id)`; one record can only be removed once (BR15).
-- `checkIn().record.localDate` → displayed on the timeline; undo must recalc that date.
-- Failure → keep input, saved records and totals unchanged; offer **Retry for that operation only**.
-  Don't re-submit the meal/workout (BR11).
-- When a retry succeeds after midnight, the record counts on the **original** localDate (BR12).
+`real-store` storage key: **`healthhub.sprint2.storage.v1`**.
 
-## 4. My adapter boundary (`src/store.js`)
+### Error/semantics the UI relies on
 
-`createMockStore()` exposes exactly the methods the screens call:
+- **Retry reuses** original `habitId` + `operationId` + `localDate`; repeated success returns the existing record as `duplicate: true` and never adds a second row.
+- **Storage failure** leaves counts/records/inputs unchanged; UI shows failure and offers Retry for that operation only.
+- **Undo** is by record ID; one record can be removed once; failure does not decrement.
+- **Day rollover / real date** is implemented: app calls `refreshDay()` on a minute tick, `focus`, `visibilitychange` and before actions; `today` comes from the device local date. Retrying after midnight keeps the original `localDate`; the new day starts at 0.
+- A failed check-in belongs to its habit: the app keeps one pending failed operation per habit (`src/pending-checkins.js`). Another habit's success must not clear it.
 
-`getState() · subscribe() · addHabit() · checkIn() · undoLast() · undoById() · saveMeal() · saveWorkout() · setDebug() · reset()`
+## 4. Demo modes and separations
 
-Selectors (read-only helpers) live in the same file:
-`habitStats(state,id) → {count,target,remaining,met,weekDays,monthDays}`, `todayCalories`, `qualifyingHabits(state,kind)`, `weekKeys`, `goalDaysBetween`.
+| Entry | Store | Storage key |
+| --- | --- | --- |
+| `/`, `/?dev=1` | real adapter | `healthhub.sprint2.storage.v1` |
+| `/?demo=ac`, `?demo=ac&dev=1` | `createMockStore({seed: acceptanceSeed})` | `healthhub.sprint2.ac.v1` |
+| `/?demo=sample` | `createMockStore()` fixed seed | `healthhub.sprint2.sample.v1` |
 
-### Lan's integration TODO checklist
+Demo stores use `getMockStore`/`createMockStore` only. They never write the real key. A fixed sample stays pinned to 19 Dec 2026; only the normal entry uses the device date.
 
-- [ ] confirm field names / enum names (`SaveKind`) — if different, write a `toUIKind()` map in the adapter.
-- [ ] confirm `checkIn` accepts an **operationId** and `localDate` (retry semantics BR12).
-- [ ] confirm `undoCheckIn(recordId)` and that it recalculates daily/weekly/monthly.
-- [ ] confirm `saveWorkout` returns the **first completion vs edit** distinction.
-- [ ] confirm the "only next check-in fails" test switch shape.
-- [ ] replace `getMockStore()` in `src/app.js` with the real adapter; keep the UI methods unchanged.
-- [ ] **Real local date + cross-day refresh (do not forget at integration):** derive `today` from the device's local date (`dateKey(new Date())`), not the fixed `DEMO_TODAY`. On minute tick / `focus` / `visibilitychange`, call the day-rollover refresh: a new day starts at 0 counts, existing records stay on their original `localDate`, and retries keep the original `operationId` + `localDate` (BR06/BR12). Today's counters and the habit-calendar "today" card must always read `state.today` directly, never the month being browsed. Use fixed seeds only for tests / explicit demo modes.
+## 5. Remaining limits / follow-ups
 
-## 5. Not from Lan (owned elsewhere)
+- No server/shared database: real adapter is browser localStorage only (same device/browser; no cross-device sync; clearing site data loses records).
+- Multi-tab writes are not coordinated.
+- Past-day undo is still rejected by `undoById` (today-only contract) — rules/PO confirmation outstanding.
+- Completed workout editing is available at store level (`saveWorkout({id})` → `workout_edited`) but no UI button yet; plan completion UI is implemented.
+- Training storage-failure UI switch is not exposed; covered in `tests/real-store.test.js`.
 
-- **贺 / stats** — `weekDays`, `monthDays`, `remaining` values come from his progress calculation; if
-  he exposes the stats card, my `habitStats()` can call it instead of the mock selector.
-- **潘 / rules** — validation wording and edge cases follow `rules.docx`.
+*For the detailed AC4 architecture, options, limitations and evidence see Lan's `sprint2/Task-Alex/` on branch `feature/Alex_StorageAndRecoveryTask` @ `827f4d4`.*
