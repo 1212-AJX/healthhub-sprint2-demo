@@ -10,7 +10,7 @@ Final team build for **Story #IL46X7** (Habit Creation and Tracking · Sprint 2)
 - **Fixed history sample:** https://1212-ajx.github.io/healthhub-sprint2-demo/?demo=sample
 - **AC1 + AC3 sandbox:** https://1212-ajx.github.io/healthhub-sprint2-demo/?demo=ac&dev=1
 - **Deployment repo:** https://github.com/1212-AJX/healthhub-sprint2-demo
-- **Team source:** Gitee `feature/Jimmy_HomeAndReminders` → `sprint2/frontend/`
+- **Team source:** Gitee `feature/Jimmy_HomeAndReminders` → `frontend/`
 
 A fresh browser at `/` starts with **no habits, meals or check-ins** — the normal entry uses the real `localStorage` adapter. Use `?demo=sample` to see the 19 Dec 2026 example, or press **Reset sample data** in `?dev=1` to seed today's sample.
 
@@ -29,12 +29,12 @@ A fresh browser at `/` starts with **no habits, meals or check-ins** — the nor
 **Automated tests:** `node tests/run.mjs` → **381/381 passed**
 (Shared rules 60 · Habit and meal forms 74 · Habit history and local dates 69 · Weekly and monthly progress 25 · Diet and training history 28 · Real storage adapter 73 · Jimmy final integration 52).
 
-The automated suite proves logic/adapters only; the AC1–AC5 manual walkthrough and integration results are recorded in [`../Task-Jimmy/`](../Task-Jimmy/).
+The automated suite proves logic/adapters only; the AC1–AC5 manual walkthrough and integration results are recorded in [`../sprint2-Task-Jimmy/`](../sprint2-Task-Jimmy/).
 
 ## Run locally
 
 ```powershell
-cd sprint2/frontend
+cd frontend
 node tests/run.mjs                      # 381/381
 python -m http.server 8765 --bind 127.0.0.1
 # open http://127.0.0.1:8765/
