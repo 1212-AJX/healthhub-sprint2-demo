@@ -19,12 +19,12 @@ const VARIANT_CLASS = {
 };
 
 /** Generic button. `variant` maps to the design-system classes. */
-export function button({ label, variant = 'check', action = '', data = {}, disabled = false, ariaLabel = '', title = '' }) {
+export function button({ label, variant = 'check', action = '', data = {}, disabled = false, ariaLabel = '', title = '', submit = false }) {
   const cls = VARIANT_CLASS[variant] || variant;
   const ds = Object.entries(data)
     .filter(([, v]) => v !== undefined && v !== null)
     .map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
-  return `<button type="button" class="${cls}"${action ? ` data-action="${esc(action)}"` : ''}${ds}` +
+  return `<button type="${submit ? 'submit' : 'button'}" class="${cls}"${action ? ` data-action="${esc(action)}"` : ''}${ds}` +
     `${ariaLabel ? ` aria-label="${esc(ariaLabel)}"` : ''}${title ? ` title="${esc(title)}"` : ''}` +
     `${disabled ? ' disabled' : ''}>${label}</button>`;
 }
@@ -41,36 +41,45 @@ export function goalChip(n, unit) {
 export function progressSegments(done, target, tone = 'water') {
   const total = Math.max(0, Math.min(Number(target) || 0, 12));
   if (!total) return '';
-  const filled = Math.min(done, total);
+  const filled = Math.floor(Math.min(1, done / target) * total);
   const segs = Array.from({ length: total }, (_, i) => `<i class="${i < filled ? 'on' : ''}"></i>`).join('');
-  return `<div class="segs${tone === 'stretch' ? ' s' : ''}" role="img" aria-label="${filled} of ${target} check-ins">${segs}</div>`;
+  return `<div class="segs${tone === 'stretch' ? ' s' : ''}" role="img" aria-label="${done} of ${target} check-ins">${segs}</div>`;
 }
 
 /** A habit card on Home — icon tile, count, Check in, Undo, segments, goal-day chips. */
 export function habitCard({ habit, stats, canUndo }) {
+  const cue = habit.reminder === 'meal' ? 'After a meal'
+    : habit.reminder === 'workout' ? 'After a workout' : 'No reminder';
   const tone = habit.icon === 'stretch' ? 'stretch' : habit.icon === 'drop' ? 'water' : 'spark';
   const count = Number(stats?.count ?? 0);
   const target = Number(habit.dailyTarget);
   const remaining = Math.max(target - count, 0);
   const met = count >= target;
   const sub = met
-    ? `${count} of ${target} · <b>0 left</b> · Goal met`
+    ? `${count} of ${target} · <b>Goal met</b>`
     : `${count} of ${target} · <b>${remaining} left</b>`;
   const undo = button({
-    label: icon('undo'),
+    label: 'Undo',
     variant: 'undo',
     action: 'undo',
     data: { habit: habit.id },
     disabled: !canUndo,
     ariaLabel: 'Undo the latest check-in today',
-    title: 'Undo last check-in today',
   });
   return `
-    <article class="habit2" data-habit="${esc(habit.id)}">
+    <article class="habit2" data-habit="${esc(habit.id)}" aria-label="${esc(habit.name)}">
       <div class="hh2">
         <div class="hico2 ${tone}">${icon(habit.icon === 'stretch' ? 'stretch' : habit.icon === 'drop' ? 'drop' : 'spark')}</div>
-        <div><div class="hname2">${esc(habit.name)}</div><div class="hsub2">${sub}</div></div>
-        <div class="hact">${undo}${button({ label: 'Check in', variant: 'check', action: 'checkin', data: { habit: habit.id } })}</div>
+        <div class="habit-info">
+          <button class="habit-open" type="button" data-action="habit-detail" data-habit="${esc(habit.id)}"
+            aria-label="View ${esc(habit.name)} history"><span class="hname2">${esc(habit.name)}</span>${icon('chev')}</button>
+          <div class="hsub2">${sub}</div>
+          <div class="habit-cue" aria-label="Reminder">${cue}</div>
+        </div>
+        <div class="hact">
+          ${button({ label: 'Check in', variant: 'check', action: 'checkin', data: { habit: habit.id } })}
+          ${undo}
+        </div>
       </div>
       ${progressSegments(count, target, tone)}
       <div class="goalrow">
@@ -109,7 +118,7 @@ export function artTile(kind, value, unit) {
 export function tabBar(active) {
   const tabs = [['today', 'home', 'Today'], ['diet', 'bowl', 'Diet'], ['training', 'dumbbell', 'Training'], ['progress', 'chart', 'Progress']];
   return `<div class="tabbar" role="navigation" aria-label="Primary">` + tabs.map(([key, ic, label]) =>
-    `<button type="button" class="tab${active === key ? ' on' : ''}" data-action="nav" data-to="${key}">${icon(ic)}${label}</button>`).join('') + `</div>`;
+    `<button type="button" class="tab${active === key ? ' on' : ''}" data-action="nav" data-to="${key}"${active === key ? ' aria-current="page"' : ''}>${icon(ic)}${label}</button>`).join('') + `</div>`;
 }
 
 /** Reminder bottom sheet — one linked habit at a time (BR07–BR09). */
@@ -121,7 +130,9 @@ export function reminderSheet({ habit, stats, cue = 'meal' }) {
     : /stretch|yoga/i.test(habit.name) ? 'Time to stretch?'
       : 'Time to check in?';
   const eyebrow = cue === 'meal' ? 'AFTER-MEAL REMINDER' : 'AFTER-WORKOUT REMINDER';
-  const pips = Array.from({ length: Math.min(target, 6) }, (_, i) => `<i class="${i < count ? 'on' : ''}"></i>`).join('');
+  const size = Math.min(target, 6);
+  const filled = Math.floor(count / target * size);
+  const pips = Array.from({ length: size }, (_, i) => `<i class="${i < filled ? 'on' : ''}"></i>`).join('');
   return `
   <div class="overlay" data-testid="reminder">
     <div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(habit.name)} reminder">
@@ -174,5 +185,4 @@ export function errorBanner({ text, retry = false }) {
 export function fieldError(text) {
   return `<div class="formerror" role="alert">${esc(text)}</div>`;
 }
-
 

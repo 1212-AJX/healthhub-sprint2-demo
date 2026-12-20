@@ -17,6 +17,12 @@ function shortDate(today) {
   return `${wd} ${d.getDate()}`;
 }
 
+function greeting(hour) {
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
 function totalWorkoutMinutes(state) {
   return state.workouts.filter((w) => w.date === state.today && w.status === 'completed')
     .reduce((s, w) => s + (Number(w.actual) || 0), 0);
@@ -43,9 +49,9 @@ export function todayScreen({ state, ui }) {
 
   return `
   <div class="content">
-    <div class="toprow"><span class="date">${prettyDate(state.today)}</span><span class="avatar">JA</span></div>
+    <div class="toprow"><span class="date">${prettyDate(state.today)}</span></div>
     <h1 class="h1">Today</h1>
-    <p class="lede">Good morning, Jimmy. A little, every day.</p>
+    <p class="lede"><span data-greeting>${greeting(new Date().getHours())}</span>. A little, every day.</p>
 
     ${heroToday({ met: hots.met, total: hots.total, shortDate: shortDate(state.today) })}
 
@@ -120,9 +126,9 @@ export function reminderPreviewScreen({ state, ui }) {
   const stats = habitStats(state, habit.id);
   return `
   <div class="content previewBg">
-    <div class="toprow"><span class="date">${prettyDate(state.today)}</span><span class="avatar">JA</span></div>
+    <div class="toprow"><span class="date">${prettyDate(state.today)}</span></div>
     <h1 class="h1">Today</h1>
-    <p class="lede">Good morning, Jimmy. A little, every day.</p>
+    <p class="lede"><span data-greeting>${greeting(new Date().getHours())}</span>. A little, every day.</p>
     <div class="hero2"><img class="heroImg" src="assets/photos/hero_sunrise.jpg" alt=""><div class="hcontent"></div></div>
     <div class="ghostcard"></div><div class="ghostcard2"></div>
   </div>
@@ -237,7 +243,7 @@ export function trainingScreen({ state, ui }) {
 export function statesScreen({ state, ui }) {
   return `
   <div class="content">
-    <div class="toprow"><span class="date">UI STATES · SPRINT 2</span><span class="avatar">JA</span></div>
+    <div class="toprow"><span class="date">UI STATES · SPRINT 2</span></div>
     <h1 class="sectitle">Every state<br>has words.</h1>
     <p class="secsub">Colour is only the second signal. All copy in English.</p>
 
@@ -311,6 +317,75 @@ export function progressScreen({ state, ui }) {
   </div>`;
 }
 
+/* ------------------------------------------------------------------ Habit calendar (opened from a habit name) */
+export function historyScreen({ state, ui }) {
+  const entry = ui.history;
+  const habit = entry && state.habits.find((h) => h.id === entry.id);
+  if (!entry || !habit) return todayScreen({ state, ui });
+
+  const month = entry.month || state.today.slice(0, 7);
+  const [y, m] = month.split('-').map(Number);
+  const first = new Date(y, m - 1, 1);
+  const offset = (first.getDay() + 6) % 7; // Monday-first calendar
+  const totalDays = new Date(y, m, 0).getDate();
+  const monthLabel = first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+
+  const counts = new Map();
+  for (const c of state.checkIns) {
+    if (c.habitId === habit.id && c.localDate.startsWith(month + '-')) {
+      counts.set(c.localDate, (counts.get(c.localDate) || 0) + 1);
+    }
+  }
+
+  let metDays = 0;
+  const cells = [];
+  for (let i = 0; i < offset; i += 1) cells.push('<span class="hcell is-empty" aria-hidden="true"></span>');
+  for (let day = 1; day <= totalDays; day += 1) {
+    const key = `${month}-${String(day).padStart(2, '0')}`;
+    const n = counts.get(key) || 0;
+    const hit = n >= habit.dailyTarget;
+    if (hit) metDays += 1;
+    const cls = hit ? 'met' : n > 0 ? 'part' : '';
+    cells.push(`<span class="hcell ${cls}${key === state.today ? ' today' : ''}" aria-label="${day} ${monthLabel}: ${n} of ${habit.dailyTarget}">${day}</span>`);
+  }
+  for (let i = 0; i < (7 - ((offset + totalDays) % 7)) % 7; i += 1) cells.push('<span class="hcell is-empty" aria-hidden="true"></span>');
+
+  const cue = habit.reminder === 'meal' ? 'After a meal'
+    : habit.reminder === 'workout' ? 'After a workout' : 'No reminder';
+  const todayN = counts.get(state.today) || 0;
+
+  return `
+  <div class="content history-screen">
+    <div class="toprow">
+      ${button({ label: icon('back'), variant: 'roundbtn', action: 'history-back', ariaLabel: 'Back to Today' })}
+      <span class="date">HABIT HISTORY</span><span style="width:34px"></span>
+    </div>
+    <h1 class="h1" style="font-size:38px;margin-top:10px">${escapeText(habit.name)}</h1>
+    <p class="lede">${habit.dailyTarget} ${habit.dailyTarget === 1 ? 'time' : 'times'} a day · ${cue}</p>
+
+    <div class="histcard">
+      <div class="histhead">
+        <button type="button" class="histstep" data-action="history-month" data-delta="-1" aria-label="Previous month">${icon('back')}</button>
+        <b>${monthLabel}</b>
+        <button type="button" class="histstep" data-action="history-month" data-delta="1" aria-label="Next month">${icon('chev')}</button>
+      </div>
+      <div class="histdow">${['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'].map((d) => `<span>${d}</span>`).join('')}</div>
+      <div class="histgrid">${cells.join('')}</div>
+      <div class="histlegend">
+        <span><i class="hdot met"></i>Goal met</span>
+        <span><i class="hdot part"></i>Below target</span>
+        <span><i class="hdot"></i>No check-in</span>
+      </div>
+    </div>
+
+    <div class="histstats">
+      <div><b>${metDays}</b><span>goal days · ${monthLabel}</span></div>
+      <div><b>${todayN} / ${habit.dailyTarget}</b><span>today · ${todayN >= habit.dailyTarget ? 'goal met' : 'in progress'}</span></div>
+    </div>
+    ${tabBar('today')}
+  </div>`;
+}
+
 function escapeText(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 function escapeAttr(s) { return escapeText(s).replace(/"/g, '&quot;'); }
 
@@ -322,6 +397,7 @@ export function screenFor(route, ctx) {
     case 'training': return trainingScreen(ctx);
     case 'states': return statesScreen(ctx);
     case 'progress': return progressScreen(ctx);
+    case 'history': return historyScreen(ctx);
     default: return todayScreen(ctx);
   }
 }

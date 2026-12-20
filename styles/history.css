@@ -1,0 +1,47 @@
+/* Home habit title link + the habit calendar it opens.
+   The habit title button uses an inset ::after overlay for a large click target,
+   while Check in and Undo stay independent buttons above that overlay. */
+.habit2 { position: relative; }
+.habit-open {
+  display: flex; align-items: center; gap: 2px; max-width: 100%; padding: 0;
+  background: none; border: 0; text-align: left; color: inherit; font: inherit; cursor: pointer;
+}
+.habit-open::after { content: ""; position: absolute; inset: 0; border-radius: 26px; }
+.habit-open .ic { width: 15px; height: 15px; flex: none; color: #65786d; transition: transform .15s ease; }
+.habit2 .hact { position: relative; }
+.habit2 .hact button:not(:disabled) { cursor: pointer; }
+.habit-open:focus-visible { outline: none; }
+.habit-open:focus-visible::after, .history-screen button:focus-visible {
+  outline: 2px solid #276658; outline-offset: 2px;
+}
+.habit2:has(.habit-open:hover) { border-color: #c3cfb0; }
+.habit-open:hover .ic { transform: translateX(2px); }
+.content .tab { color: #53665a; }
+.content .tab.on { color: var(--pine); }
+
+/* ---------- habit calendar ---------- */
+.histcard {
+  background: #FFFDF7; border: 1px solid #F0E5D1; border-radius: 24px; padding: 14px 14px 12px; margin-top: 11px;
+  box-shadow: 0 16px 24px -22px rgba(70,50,30,.35);
+}
+.histhead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; }
+.histhead b { font-family: var(--serif); font-size: 20px; letter-spacing: -.2px; font-weight: 700; color: #17352A; }
+.histstep { width: 30px; height: 30px; border-radius: 50%; border: 0; background: #F1E9D9; color: var(--pine); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.histstep .ic { width: 15px; height: 15px; }
+.histdow, .histgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.histdow span { text-align: center; font-size: 9px; font-weight: 800; letter-spacing: .06em; color: #849287; padding-bottom: 2px; }
+.hcell { height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #3E5246; background: #F8F2E6; }
+.hcell.is-empty { background: transparent; }
+.hcell.part { background: #DFEFF3; color: #205C70; }
+.hcell.met { background: var(--pine); color: #fff; }
+.hcell.today { box-shadow: 0 0 0 2px var(--lime); }
+.histlegend { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; font-size: 9.5px; color: #637568; font-weight: 600; }
+.histlegend span { display: inline-flex; align-items: center; gap: 4px; }
+.hdot { width: 8px; height: 8px; border-radius: 3px; background: #F1E9D9; display: inline-block; }
+.hdot.met { background: var(--pine); }
+.hdot.part { background: #7FB3C3; }
+.histstats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 9px; }
+.histstats > div { background: #FFFDF7; border: 1px solid #F0E5D1; border-radius: 16px; padding: 9px 11px; min-width: 0; }
+.histstats b { display: block; font-family: var(--serif); font-size: 26px; line-height: 1; font-weight: 700; color: var(--pine); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.histstats span { display: block; font-size: 9.5px; color: var(--sub); margin-top: 2px; line-height: 1.25; overflow-wrap: anywhere; }
+.history-screen .lede { overflow-wrap: anywhere; }

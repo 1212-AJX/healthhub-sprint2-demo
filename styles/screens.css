@@ -59,11 +59,17 @@ button.arttile{border:0;padding:0;font:inherit;color:inherit;text-align:left;cur
 .bigbtn{border:0;width:100%;font-family:inherit;cursor:pointer;}
 
 /* ---------- new states / helpers ---------- */
-.hact{margin-left:auto;display:flex;align-items:center;gap:6px;}
-.hact .checkbtn{margin-left:0;}
-.undobtn{width:36px;height:36px;border-radius:50%;border:1.5px solid #E7DDC8;background:#FFFDF7;color:#123D31;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;flex:0 0 36px;}
-.undobtn .ic{width:17px;height:17px;}
-.undobtn:disabled{opacity:.32;cursor:default;}
+.hact { margin-left: auto; display: grid; gap: 2px; justify-items: stretch; }
+.hact .checkbtn { margin-left: 0; font-size: 14px; min-width: 96px; }
+.undobtn {
+  min-height: 30px; padding: 0 10px; border: 0; background: none; color: var(--pine);
+  font: inherit; font-size: 13px; font-weight: 700; border-radius: 12px;
+}
+.undobtn:disabled { opacity: .45; cursor: default; }
+.hact button:focus-visible { outline: 2px solid #276658; outline-offset: 1px; }
+@media (hover: hover) {
+  .undobtn:enabled:hover { text-decoration: underline; text-underline-offset: 3px; }
+}
 .hico2.spark{background:#F3E8CC;color:#7A5B13;}
 .goalrow .ic{width:13px;height:13px;}
 
@@ -147,4 +153,40 @@ body.app-body.clean-mode{
   .app-standalone{padding:0;justify-content:stretch;min-height:100dvh;}
   .app-standalone .phone{width:100vw;height:100dvh;border-radius:0;box-shadow:none;}
   .app-standalone .content{overflow-y:auto;}
+}
+
+/* ---------- layout hardening from the integrated revision ---------- */
+.phone .content { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+.phone .content > * { flex-shrink: 0; }
+.hname2, .hsub2, .toast .tmsg, .sbody { overflow-wrap: anywhere; min-width: 0; }
+.habit-info { min-width: 0; }
+.habit-info .hsub2 { color: var(--sub); font-size: 13px; }
+.habit-info .hname2 { font-size: 18px; }
+.habit-cue { margin-top: 2px; font-size: 12px; font-weight: 550; color: var(--sub); }
+.habit2 .hico2 .ic { width: 21px; height: 21px; }
+.habit2 .segs { margin-top: 8px; height: 8px; }
+.habit2 .segs i { height: 100%; }
+.habit2 .goalrow { font-size: 11px; }
+.habit2 .chip2 { padding-inline: 6px; font-size: 10px; }
+.hact { flex-shrink: 0; }
+.phone .goalrow { flex-wrap: wrap; }
+.phone .toast .tmsg { max-height: 5.5em; overflow: auto; }
+.phone .sheet { max-height: 100%; overflow: auto; }
+@media (max-width: 430px) {
+  .dev-mode .phone, .app-side { width: 100%; min-width: 0; }
+  .dev-mode .phone { max-height: 100dvh; border-radius: var(--radius-card); }
+}
+@media (max-width: 380px) {
+  .habit2 .goalrow { font-size: 10px; gap: 3px; }
+  .habit2 .chip2 { padding-inline: 4px; font-size: 9px; }
+  .habit2 .hact .checkbtn { min-width: 84px; padding-inline: 10px; font-size: 13px; }
+  .habit-info .hname2 { font-size: 17px; }
+}
+@media (max-width: 360px) {
+  .phone .content { padding-inline: 14px; }
+  .phone .hh2 { gap: 6px; flex-wrap: wrap; }
+  .phone .habit-info { flex: 1 0 95px; }
+  .habit2 .goalrow .gl .ic { display: none; }
+  .habit-info .hsub2, .habit-cue { font-size: 11.5px; }
+  .tab { padding-inline: 10px; }
 }

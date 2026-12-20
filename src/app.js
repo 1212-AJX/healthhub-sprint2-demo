@@ -3,7 +3,7 @@
 import { ensureSprite, icon } from './icons.js';
 import {
   getMockStore, makeOperationId, habitStats, qualifyingHabits, todayCalories,
-  SAVE_KIND,
+  SAVE_KIND, hhmmNow,
 } from './store.js';
 import { screenFor } from './screens.js';
 import { toastView, reminderSheet, skipDialog } from './components.js';
@@ -27,6 +27,7 @@ const defaultForms = () => ({
 
 let ui = {
   route: 'today',
+  history: null,
   toast: null,
   banner: null,
   queue: [],
@@ -66,7 +67,7 @@ function closeToast() { ui.toast = null; toastSeq += 1; clearTimeout(toastTimer)
 
 /* ------------------------------- render ------------------------------- */
 function statusBar() {
-  return '<div class="status"><span>9:41</span><span class="sicons">5G <span class="batt"></span></span></div>';
+  return `<div class="status"><span data-clock>${hhmmNow()}</span><span class="sicons">5G <span class="batt"></span></span></div>`;
 }
 
 function switcher() {
@@ -276,8 +277,34 @@ app.addEventListener('click', (e) => {
   if (!el || el.disabled) return;
   const act = el.dataset.action;
 
+  if (act === 'habit-detail') {
+    const state = store.getState();
+    if (!state.habits.some((h) => h.id === el.dataset.habit)) return;
+    ui.history = { id: el.dataset.habit, month: state.today.slice(0, 7), from: ui.route === 'history' ? 'today' : ui.route };
+    ui.route = 'history';
+    render();
+    return;
+  }
+
+  if (act === 'history-back') {
+    ui.route = ui.history?.from || 'today';
+    ui.history = null;
+    render();
+    return;
+  }
+
+  if (act === 'history-month') {
+    if (!ui.history) return;
+    const [y, m] = ui.history.month.split('-').map(Number);
+    const d = new Date(y, m - 1 + Number(el.dataset.delta), 1);
+    ui.history.month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    render();
+    return;
+  }
+
   if (act === 'nav') {
     ui.route = el.dataset.to;
+    ui.history = null;
     ui.formError = null;
     render();
     return;
@@ -332,7 +359,7 @@ app.addEventListener('click', (e) => {
 
   if (act === 'reset-demo') {
     store.reset();
-    ui = { ...ui, route: 'today', toast: null, banner: null, queue: [], promptHabit: null, promptCue: null,
+    ui = { ...ui, route: 'today', history: null, toast: null, banner: null, queue: [], promptHabit: null, promptCue: null,
       pendingCheck: null, formError: null, forms: defaultForms(), skipDraft: null };
     showToast('Sample data restored.');
     render();

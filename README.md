@@ -38,10 +38,11 @@ index.html                 app shell: 7 demo routes (Today / New habit / Reminde
 styles/tokens.css          the single source of truth for colour, radius, spacing, type
 styles/components.css      design-system styles lifted from the v3 board
 styles/screens.css         app shell + state/overlay/progress additions
+styles/history.css         clickable habit title + habit calendar (opened from Today)
 src/sprite.js              icon symbols (hidden SVG sprite)
 src/icons.js               icon(name) helper
 src/components.js          ← public components (Button, HabitCard, ProgressSegments, ReminderSheet, SkipDialog, Toast…)
-src/screens.js             six screen compositions
+src/screens.js             six screen compositions + habit calendar
 src/store.js              ← mock data layer + rule helpers (BR01–BR18)
 src/app.js                 app shell: event delegation, state, render
 tests/index.html + rules.test.js   60 logic assertions (pass in the browser)
