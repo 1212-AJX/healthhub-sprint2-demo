@@ -5,7 +5,7 @@ Home, check-ins, reminders and integration. Plain HTML + CSS + ES modules — **
 ## Live demo — GitHub Pages (public)
 
 - **Clean app (share with group / teacher):** https://1212-ajx.github.io/healthhub-sprint2-demo/
-- **Logic tests:** https://1212-ajx.github.io/healthhub-sprint2-demo/tests/ → `60/60 tests passed`
+- **Logic tests:** https://1212-ajx.github.io/healthhub-sprint2-demo/tests/ → `68/68 tests passed`
 - **Internal workbench (switcher + mock state + TRY THIS):** https://1212-ajx.github.io/healthhub-sprint2-demo/?dev=1
 - **Deployment repo:** https://github.com/1212-AJX/healthhub-sprint2-demo (public — its root is this `sprint2/frontend` folder)
 
@@ -45,7 +45,7 @@ src/components.js          ← public components (Button, HabitCard, ProgressSeg
 src/screens.js             six screen compositions + habit calendar
 src/store.js              ← mock data layer + rule helpers (BR01–BR18)
 src/app.js                 app shell: event delegation, state, render
-tests/index.html + rules.test.js   60 logic assertions (pass in the browser)
+tests/index.html + rules.test.js   68 logic assertions (pass in the browser)
 docs/API-CONTRACT.md       what we need from Lan / the adapter contract
 docs/COMPONENTS.md         component catalogue, tokens and usage
 docs/design-v3-board.png   the v3 board this is built from
