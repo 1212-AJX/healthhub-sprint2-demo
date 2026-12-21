@@ -32,4 +32,4 @@ The table follows the team's division of responsibilities for review. The new hi
 | Local dates, record storage and retry | Alex | `src/store.js` and the [adapter contract](API-CONTRACT.md) |
 | Week/month progress, training history and integrated tests | Jackson | `src/progress.js`, `src/diary.js` and the Training screen |
 
-The shared date controls serve Diet and Training. The calendar and charts read the same check-in records. Lan's real adapter preserves each record's habit ID, local date, time and operation ID and keeps previous dates available. The integrated build is verified against it — see `sprint2-Task-Jimmy/evidence/` and `integration.md`.
+The shared date controls serve Diet and Training. The calendar and charts read the same check-in records. Lan's real adapter preserves each record's habit ID, local date, time and operation ID and keeps previous dates available. The integrated build is verified against it — see `sprint2/Task-Jimmy/evidence/` and `integration.md`.

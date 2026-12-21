@@ -2,7 +2,7 @@
 
 ---
 
-各位，Sprint 2 **最终整合版**已经在 `feature/Jimmy_HomeAndReminders` 的 `sprint2-frontend/`，个人记录在 `sprint2-Task-Jimmy/`，并已同步到 GitHub Pages：
+各位，Sprint 2 **最终整合版**已经在 `feature/Jimmy_HomeAndReminders` 的 `sprint2/frontend/`，个人记录在 `sprint2/Task-Jimmy/`，并已同步到 GitHub Pages：
 
 - **主入口（真实 localStorage，新浏览器从空开始）：** https://1212-ajx.github.io/healthhub-sprint2-demo/
 - **固定历史样例（看日历/进度、截图用）：** https://1212-ajx.github.io/healthhub-sprint2-demo/?demo=sample
@@ -21,7 +21,7 @@
 
 手动 AC1–AC5、多习惯失败重试、餐食保存失败/重试/编辑、计划完成和跳过的实测记录在 `Task-Jimmy/evidence/`；集成说明在 `Task-Jimmy/integration.md`。请贺按同一个提交做集成测试、两位同学帮忙评审 MR。
 
-- 复现说明：`sprint2-frontend/README.md`
+- 复现说明：`sprint2/frontend/README.md`
 - 接口：`docs/API-CONTRACT.md`　·　组件：`docs/COMPONENTS.md`
 - 演示源码镜像：https://github.com/1212-AJX/healthhub-sprint2-demo
-- Gitee 分支：https://gitee.com/CDUT-Sino-British/l5c3team-2/tree/feature/Jimmy_HomeAndReminders/sprint2-frontend
+- Gitee 分支：https://gitee.com/CDUT-Sino-British/l5c3team-2/tree/feature/Jimmy_HomeAndReminders/sprint2/frontend

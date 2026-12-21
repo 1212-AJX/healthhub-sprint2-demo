@@ -1,6 +1,6 @@
 # Habit creation and meal logging
 
-> **Integration note (updated 21 Dec 2026):** the normal `/` entry now uses Lan's `src/real-store.js` and starts empty on a fresh browser. The fixed AC demo remains at `/?demo=ac` (or `&dev=1` for fail switches). The final integrated test suite is 416/416; manual results (including the B-01/B-06 QA and BR15 undo-failure follow-ups) are in `sprint2-Task-Jimmy/evidence/`.
+> **Integration note (updated 21 Dec 2026):** the normal `/` entry now uses Lan's `src/real-store.js` and starts empty on a fresh browser. The fixed AC demo remains at `/?demo=ac` (or `&dev=1` for fail switches). The final integrated test suite is 416/416; manual results (including the B-01/B-06 QA and BR15 undo-failure follow-ups) are in `sprint2/Task-Jimmy/evidence/`.
 
 Dave · Sprint 2 · #IL46X7 · AC1 and the meal entry part of AC3
 
@@ -43,4 +43,4 @@ The local mock calls `addHabit` with `target`. The proposed `createHabit` method
 
 The adapter must make the saved record available in `getState()` before returning success. Only a fresh `meal_added` result can prompt eligible habits. An edit produces `updated`. Duplicate responses and failures never trigger a prompt. The existing reminder handler owns the check-in.
 
-The integrated build uses Lan's real browser-storage adapter for the normal entry and separate demo keys for `?demo=ac` / `?demo=sample`. The scenarios above were repeated against the final adapter; see `sprint2-Task-Jimmy/evidence/verification.md`.
+The integrated build uses Lan's real browser-storage adapter for the normal entry and separate demo keys for `?demo=ac` / `?demo=sample`. The scenarios above were repeated against the final adapter; see `sprint2/Task-Jimmy/evidence/verification.md`.
