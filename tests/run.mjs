@@ -5,6 +5,7 @@ import { runDiaryTests } from './diary.test.js';
 import { runHistoryTests } from './history.test.js';
 import { runRealStoreTests } from './real-store.test.js';
 import { runIntegrationTests } from './integration.test.js';
+import { runUs02Tests } from './us02.test.js';
 
 const suites = [
   ['Shared rules', runTests()],
@@ -14,6 +15,7 @@ const suites = [
   ['Diet and training history', runDiaryTests()],
   ['Real storage adapter', runRealStoreTests()],
   ['Jimmy final integration', runIntegrationTests()],
+  ['US02 reminders', runUs02Tests()],
 ];
 const total = suites.reduce((n, [, tests]) => n + tests.total, 0);
 const passed = suites.reduce((n, [, tests]) => n + tests.passed, 0);

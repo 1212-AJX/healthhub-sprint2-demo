@@ -1,8 +1,10 @@
 # Habit creation and meal logging
 
-> **Integration note (updated 21 Dec 2026):** the normal `/` entry now uses Lan's `src/real-store.js` and starts empty on a fresh browser. The fixed AC demo remains at `/?demo=ac` (or `&dev=1` for fail switches). The final integrated test suite is 416/416; manual results (including the B-01/B-06 QA and BR15 undo-failure follow-ups) are in `sprint2/Task-Jimmy/evidence/`.
+> **Story-split note (updated 21 Dec 2026):** this page preserves the original #IL46X7 / AC1–AC3 scope as history. The umbrella is split into US01–US04. Dave's old AC1 belongs to US01; **old AC2 → US02-AC1 (Jimmy, current story #IL4S8T)** and **old AC3 → US02-AC2**; BR07–BR09 is new US02-AC3. US01/US03/US04 Gitee numbers are pending team association. Current US02 record: `US02.md` under `sprint2/Task-Jimmy/`.
+>
+> The normal `/` entry uses Lan's `src/real-store.js` and starts empty on a fresh browser. The legacy `/?demo=ac` path name is retained (or `&dev=1` for fail switches). The current complete test suite is 446/446; manual results (including the B-01/B-06 QA, BR15 undo-failure and US02 rerun) are in `sprint2/Task-Jimmy/evidence/`.
 
-Dave · Sprint 2 · #IL46X7 · AC1 and the meal entry part of AC3
+Historical original scope: Dave · Sprint 2 · #IL46X7 · AC1 and the meal entry part of AC3 (now US01 + US02-AC2)
 
 ## Run locally
 

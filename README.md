@@ -1,14 +1,16 @@
 # HealthHub · Sprint 2 — integrated front-end
 
-Final team build for **Story #IL46X7** (Habit Creation and Tracking · Sprint 2). Plain HTML + CSS + ES modules — **no build step, no npm dependencies**: serve this folder and it runs.
+Integrated Sprint 2 front-end. **Current user story: US02 [#IL4S8T](https://edu.gitee.com/CDUT-Sino-British/projects/925393/kanban?issue=IL4S8T) — Respond to habit reminders after meals and workouts** (Jimmy). The original #IL46X7 was split into four independently reviewable stories; the old card and history remain. Task #IL4DCP is now a child of #IL4S8T. Plain HTML + CSS + ES modules — **no build step, no npm dependencies**: serve this folder and it runs.
+
+**Old → new mapping:** #IL46X7 Habit Creation and Tracking (historical umbrella) → US02 **#IL4S8T**. Old **AC2 → US02-AC1** (Dismiss a workout reminder); old **AC3 → US02-AC2** (Check in after lunch); **BR07–BR09 → new US02-AC3** (Avoid duplicate reminders). US01 (Dave) / US03 (Alex) / US04 (Jackson) Gitee links are pending team association. The complete US02 story, evidence table, demo script and Q&A are in [`../Task-Jimmy/US02.md`](../Task-Jimmy/US02.md); historical reports keep the old AC names and old commit numbers.
 
 ## Live demo — GitHub Pages
 
 - **Clean app (real browser storage):** https://1212-ajx.github.io/healthhub-sprint2-demo/
-- **Tests page:** https://1212-ajx.github.io/healthhub-sprint2-demo/tests/ → `416/416 tests passed`
+- **Tests page:** https://1212-ajx.github.io/healthhub-sprint2-demo/tests/ → `446/446 tests passed`
 - **Workbench (dev switches / reset):** https://1212-ajx.github.io/healthhub-sprint2-demo/?dev=1
 - **Fixed history sample:** https://1212-ajx.github.io/healthhub-sprint2-demo/?demo=sample
-- **AC1 + AC3 sandbox:** https://1212-ajx.github.io/healthhub-sprint2-demo/?demo=ac&dev=1
+- **Legacy `?demo=ac` sandbox (old AC1 + AC3 naming):** https://1212-ajx.github.io/healthhub-sprint2-demo/?demo=ac&dev=1
 - **Deployment repo:** https://github.com/1212-AJX/healthhub-sprint2-demo
 - **Team source:** Gitee `feature/Jimmy_HomeAndReminders` → `sprint2/frontend/`
 
@@ -29,16 +31,16 @@ A fresh browser at `/` starts with **no habits, meals or check-ins** — the nor
 | QA **BR15** follow-up (21 Dec) | Lan's US03 evidence on `03cb04a`; frontend gap | a failed **Undo** keeps the original check-in record ID in `ui.pendingUndos`, shows a persistent named **Retry undo** banner, and retries that exact ID by `undoById` — even after a new check-in B is added. Retry/generic Undo for that habit resolves A and leaves B; unchanged records/totals until success. |
 | Real date / day rollover | Lan's adapter | device date via `dateKey(new Date())`; `refreshDay()` runs on minute tick, focus and `visibilitychange`; a new day starts at zero, history stays on original dates |
 
-**Automated tests:** `node tests/run.mjs` → **416/416 passed**
-(Shared rules 60 · Habit and meal forms 74 · Habit history and local dates 69 · Weekly and monthly progress 25 · Diet and training history 28 · Real storage adapter 73 · Jimmy final integration 87).
+**Automated tests:** `node tests/run.mjs` → **446/446 passed**
+(Shared rules 60 · Habit and meal forms 74 · Habit history and local dates 69 · Weekly and monthly progress 25 · Diet and training history 28 · Real storage adapter 73 · Jimmy final integration 87 · **US02 reminders 30**).
 
-The automated suite proves logic/adapters only; the AC1–AC5 manual walkthrough and integration results are recorded in [`../Task-Jimmy/`](../Task-Jimmy/).
+The automated suite proves logic/adapters only; the original AC1–AC5 walkthrough, the US02-AC1–AC3 rerun and QA follow-ups are recorded in [`../Task-Jimmy/`](../Task-Jimmy/).
 
 ## Run locally
 
 ```powershell
 cd sprint2/frontend
-node tests/run.mjs                      # 416/416
+node tests/run.mjs                      # 446/446
 python -m http.server 8765 --bind 127.0.0.1
 # open http://127.0.0.1:8765/
 ```
@@ -90,7 +92,7 @@ src/components.js          shared components (Button, HabitCard, ReminderSheet, 
 src/icons.js / sprite.js   SVG icon sprite
 styles/                    tokens.css · components.css · screens.css · history.css · progress.css · diary.css
 assets/                    3 Unsplash photos + 2 illustrated habit ribbons (habit-water.png / habit-stretch.png)
-tests/                     7 suites, 416 assertions; tests/run.mjs for Node or /tests/ in the browser
+tests/                     8 suites, 446 assertions (includes `us02.test.js`); tests/run.mjs for Node or /tests/ in the browser
 docs/                      AC1-AC3, HISTORY, API-CONTRACT, COMPONENTS, design notes, GROUP-MESSAGE
 ```
 
@@ -115,7 +117,8 @@ Photo credits (Unsplash License): hero sunrise `hwLI8K9zcq0`; workout tile `phot
 
 ## Sprint context
 
-- Story #IL46X7 · Sprint 2 · 8 SP · high
-- Jimmy Task #IL4DCP — “Build Home, check-ins and reminders, and integrate the app”
-- Branch: `feature/Jimmy_HomeAndReminders` · Gitee team source
+- **Current user story (Jimmy): US02 #IL4S8T** — Respond to habit reminders after meals and workouts · Sprint 2 · priority high · **5 SP proposal (team to confirm)**
+- Original umbrella story (historical, not current reporting): #IL46X7 Habit Creation and Tracking · 8 SP
+- Jimmy Task #IL4DCP (now child of #IL4S8T) — “Build Home, check-ins and reminders, and integrate the app”
+- Branch: `feature/Jimmy_HomeAndReminders` · Gitee team source · MR !12
 - Course: CHC5056 · L5C3-T2 · Oxford Brookes partnership · 2026-27
