@@ -4,7 +4,7 @@ import {
   seedState, habitStats, todayCount, SAVE_KIND,
 } from '../src/store.js';
 import { createRealStore } from '../src/real-store.js';
-import { habitCard, errorBanner } from '../src/components.js';
+import { habitCard, reminderSheet, errorBanner } from '../src/components.js';
 import { historyFor, historyScreen } from '../src/habit-history.js';
 import { trainingScreen } from '../src/screens.js';
 import {
@@ -26,6 +26,38 @@ export function runIntegrationTests() {
     ok('Home 2/3 shows 1 left', card(2).includes('2 of 3 · <b>1 left</b>'));
     ok('Home 3/3 keeps 0 left and Goal met', card(3).includes('3 of 3 · <b>0 left</b> · Goal met'));
     ok('Home 4/3 keeps 0 left and Goal met', card(4).includes('4 of 3 · <b>0 left</b> · Goal met'));
+  }
+
+  /* ---------- B-01: in-flight check-in shows Saving… and blocks repeat taps ---------- */
+  {
+    const data = seedState();
+    const water = data.habits.find((h) => h.id === 'h-water');
+    const stats = { count: 1, weekDays: 0, monthDays: 0 };
+    const savingCard = habitCard({ habit: water, stats, canUndo: true, busyHabitId: 'h-water' });
+    ok('Saving card shows Saving… on its Check in button', savingCard.includes('data-action="checkin" data-habit="h-water" disabled>Saving…</button>'));
+    ok('Saving card marks itself aria-busy', savingCard.includes('aria-busy="true"'));
+    ok('Saving card disables Undo too', /data-action="undo"[^>]*disabled/.test(savingCard));
+    const otherSaving = habitCard({ habit: water, stats, canUndo: true, busyHabitId: 'h-stretch' });
+    ok('Another habit saving disables this Check in without changing its label', otherSaving.includes('data-action="checkin" data-habit="h-water" disabled>Check in</button>') && otherSaving.includes('data-action="undo" data-habit="h-water" aria-label="Undo the latest check-in today" disabled>Undo</button>'));
+    const readyCard = habitCard({ habit: water, stats, canUndo: true });
+    ok('Ready card keeps an enabled Check in button', readyCard.includes('data-action="checkin" data-habit="h-water">Check in</button>') && !readyCard.includes('disabled>Check in'));
+
+    const savingSheet = reminderSheet({ habit: water, stats, cue: 'meal', saving: true });
+    ok('Reminder saving state disables both actions and says Saving…',
+      savingSheet.includes('aria-busy="true"') &&
+      /data-action="reminder-checkin"[^>]*disabled>Saving…<\/button>/.test(savingSheet) &&
+      /data-action="reminder-dismiss"[^>]*disabled>Not now<\/button>/.test(savingSheet) &&
+      savingSheet.includes('Saving your check-in… Please wait.'));
+    const readySheet = reminderSheet({ habit: water, stats, cue: 'meal' });
+    ok('Reminder without a save in flight is actionable', readySheet.includes('data-action="reminder-checkin" data-habit="h-water">Check in</button>') && readySheet.includes('data-action="reminder-dismiss">Not now</button>'));
+
+    const op = { habitId: 'h-water', operationId: 'op-busy', localDate: data.today };
+    const retryWhileBusy = pendingBanners(data, { pendingChecks: { 'h-water': op }, checkinBusy: { habitId: 'h-water', operationId: 'op-busy', localDate: data.today } });
+    ok('Retry shows Retrying… and is disabled during the in-flight retry', retryWhileBusy.includes('Retrying…') && /data-action="retry-checkin"[^>]*disabled/.test(retryWhileBusy));
+    const otherBusy = pendingBanners(data, { pendingChecks: { 'h-water': op }, checkinBusy: { habitId: 'h-stretch', operationId: 'op-other', localDate: data.today } });
+    ok('Other pending Retry is disabled while any check-in is saving', /data-action="retry-checkin"[^>]*disabled>Retry</.test(otherBusy));
+    const readyBanner = pendingBanners(data, { pendingChecks: { 'h-water': op } });
+    ok('Pending Retry is enabled again once saving ends', readyBanner.includes('data-action="retry-checkin" data-habit="h-water">Retry</button>'));
   }
 
   /* ---------- Calendar: browsing other months must not redefine Today ---------- */
@@ -126,10 +158,12 @@ export function runIntegrationTests() {
     eq('A plan alone has no completed minutes', store.getState().workouts[0].actual, null);
 
     const demoState = seedState(day);
+    demoState.workouts = [];
     demoState.workouts.push({ ...planned.record });
     const forms = { workout: { activityType: 'aerobic', name: '', planned: '', actual: '' } };
     const todayView = trainingScreen({ state: demoState, ui: { forms, pendingChecks: {}, logDate: null } });
     ok('Today\'s planned card offers a Log actual entry', todayView.includes('data-action="complete-workout"') && todayView.includes(`data-id="${planned.record.id}"`));
+    ok('Planned cards do not offer the completed-edit entry', !todayView.includes('data-action="edit-workout"'));
     const pastView = trainingScreen({ state: demoState, ui: { forms, pendingChecks: {}, logDate: '2026-12-19' } });
     ok('Past days do not offer the completion entry', !pastView.includes('data-action="complete-workout"'));
     ok('Completed cards do not offer a second completion entry', todayView.match(/data-action="complete-workout"/g).length === 1);
@@ -140,11 +174,23 @@ export function runIntegrationTests() {
     eq('Completion leaves exactly one Run record', store.getState().workouts.filter((w) => w.name === 'Run').length, 1);
     eq('Completion stores actual 20 against plan 30', `${completed.record.planned}/${completed.record.actual}/${completed.record.status}`, '30/20/completed');
     eq('Difference is −10 minutes', completed.record.actual - completed.record.planned, -10);
+    demoState.workouts[demoState.workouts.length - 1] = { ...completed.record };
+    const completedView = trainingScreen({ state: demoState, ui: { forms, pendingChecks: {}, logDate: null } });
+    ok('Completed card offers Edit actual with its original record id',
+      completedView.includes('data-action="edit-workout"') && completedView.includes(`data-id="${planned.record.id}"`) &&
+      completedView.match(/data-action="edit-workout"/g).length === 1 && !completedView.includes('data-action="complete-workout"'));
+    const pastCompletedView = trainingScreen({ state: demoState, ui: { forms, pendingChecks: {}, logDate: '2026-12-19' } });
+    ok('Past completed cards stay read-only', !pastCompletedView.includes('data-action="edit-workout"'));
 
     const edited = store.saveWorkout({ type: 'aerobic', name: 'Run', planned: '30', actual: '25', id: planned.record.id });
     ok('Editing the completed record is an edit, not a new completion', edited.ok && edited.kind === SAVE_KIND.workout_edited);
     eq('Editing still leaves one Run record', store.getState().workouts.filter((w) => w.name === 'Run').length, 1);
     eq('Edited actual is 25 on the same id', `${edited.record.id === planned.record.id}/${edited.record.actual}`, 'true/25');
+    demoState.workouts[demoState.workouts.length - 1] = { ...edited.record };
+    const editedView = trainingScreen({ state: demoState, ui: { forms, pendingChecks: {}, logDate: null } });
+    ok('The completed card now shows Actual 25 and Difference −5', editedView.includes('25 <small>min</small>') && editedView.includes('−5 <small>min</small>'));
+    ok('The edited card still shows exactly one Edit actual entry on the same id',
+      editedView.match(/data-action="edit-workout"/g).length === 1 && editedView.includes(`data-id="${planned.record.id}"`));
   }
 
   return { total: out.length, passed: out.filter((t) => t.pass).length, failed: out.filter((t) => !t.pass), results: out };

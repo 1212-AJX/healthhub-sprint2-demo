@@ -129,6 +129,8 @@ export function historyScreen({ state, ui }) {
   const target = habit.dailyTarget;
   const n = records.length;
   const pending = current ? pendingFor(ui, habit.id) : null;
+  const busy = !!ui.checkinBusy;
+  const saving = ui.checkinBusy?.habitId === habit.id;
   const stamp = dayLabel.format(parseDateKey(date));
   const times = records.map(r => `<li>${icon('clock')}<time>${esc(r.time || 'Time unknown')}</time></li>`).join('');
   const description = type === 'met' ? 'Goal met' : type === 'before' ? 'Not started yet'
@@ -144,7 +146,7 @@ export function historyScreen({ state, ui }) {
         <h1 class="h1">${esc(habit.name)}</h1>
         <time datetime="${date}">${current ? 'Today · ' : ''}${stamp}</time>
       </div>
-      ${pending ? errorBanner({ text: pendingMessage(habit.name, pending, state.today), retry: true, habit: habit.id }) : ''}
+      ${pending ? errorBanner({ text: pendingMessage(habit.name, pending, state.today), retry: true, habit: habit.id, busy, retrying: saving }) : ''}
       ${dayProgress(habit, n, description)}
     </section>
     ${calendar(h, state.today)}
@@ -155,10 +157,10 @@ export function historyScreen({ state, ui }) {
       ${times ? `<ul>${times}</ul>` : `<p>${type === 'before' ? 'This habit started later.' :
         current ? 'No check-ins yet.' : 'No check-ins on this day.'}</p>`}
     </section>
-    ${current ? `<div class="hist-actions">
+    ${current ? `<div class="hist-actions"${saving ? ' aria-busy="true"' : ''}>
       ${button({ label: 'Undo', variant: 'hist-undo', action: 'undo', data: {habit:habit.id},
-          disabled: !n, ariaLabel:'Undo the latest check-in today' })}
-      ${button({ label: icon('plus') + 'Check in', variant: 'primary', action: 'checkin', data: {habit:habit.id} })}
+          disabled: !n || busy, ariaLabel:'Undo the latest check-in today' })}
+      ${button({ label: icon('plus') + (saving ? 'Saving…' : 'Check in'), variant: 'primary', action: 'checkin', data: {habit:habit.id}, disabled: busy })}
     </div>` : '<p class="hist-readonly">Past days are read-only.</p>'}
   </div>`;
 }

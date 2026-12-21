@@ -1,6 +1,6 @@
 # Habit creation and meal logging
 
-> **Integration note (20 Dec 2026):** the normal `/` entry now uses Lan's `src/real-store.js` and starts empty on a fresh browser. The fixed AC demo remains at `/?demo=ac` (or `&dev=1` for fail switches). The final integrated test suite is 381/381; manual results are in `sprint2-Task-Jimmy/evidence/`.
+> **Integration note (updated 21 Dec 2026):** the normal `/` entry now uses Lan's `src/real-store.js` and starts empty on a fresh browser. The fixed AC demo remains at `/?demo=ac` (or `&dev=1` for fail switches). The final integrated test suite is 396/396; manual results (including the B-01/B-06 QA follow-ups) are in `sprint2-Task-Jimmy/evidence/`.
 
 Dave · Sprint 2 · #IL46X7 · AC1 and the meal entry part of AC3
 

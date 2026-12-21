@@ -36,6 +36,7 @@ export function todayScreen({ state, ui }) {
     habit: h,
     stats: habitStats(state, h.id),
     canUndo: state.checkIns.some((c) => c.habitId === h.id && c.localDate === state.today),
+    busyHabitId: ui?.checkinBusy?.habitId || null,
   })).join('');
 
   const emptyState = state.habits.length === 0 ? `
@@ -241,11 +242,19 @@ export function trainingScreen({ state, ui }) {
   const { date, editable } = diaryDay(state, ui);
   const list = state.workouts.filter(w => w.date === date);
   const minutes = list.reduce((sum, w) => w.status === 'completed' ? sum + Number(w.actual) : sum, 0);
-  // Today's planned sessions get a completion entry that reuses the record ID.
-  const cards = list.map((w) => activityCard(w, editable && w.status === 'planned'
-    ? button({ label: 'Log actual', variant: 'day-return', action: 'complete-workout',
-        data: { id: w.id }, ariaLabel: `Log actual minutes for ${w.name}` })
-    : '')).join('');
+  // Today's records are editable in place, always reusing the record ID.
+  // Planned → Log actual (first completion). Completed → Edit actual (no prompt).
+  const cards = list.map((w) => {
+    let actions = '';
+    if (editable && w.status === 'planned') {
+      actions = button({ label: 'Log actual', variant: 'day-return', action: 'complete-workout',
+        data: { id: w.id }, ariaLabel: `Log actual minutes for ${w.name}` });
+    } else if (editable && w.status === 'completed') {
+      actions = button({ label: 'Edit actual', variant: 'day-return', action: 'edit-workout',
+        data: { id: w.id }, ariaLabel: `Edit actual minutes for ${w.name}` });
+    }
+    return activityCard(w, actions);
+  }).join('');
   const empty = editable
     ? '<div class="helper">No activity logged today yet.</div>'
     : diaryEmpty('training');
@@ -264,11 +273,16 @@ export function trainingScreen({ state, ui }) {
 
 function workoutForm(ui, count) {
   const f = ui.forms.workout;
+  const editing = !!ui.workoutEditId;
   const seg = [['aerobic', 'Aerobic'], ['anaerobic', 'Anaerobic']].map(([v, l]) =>
     `<label><input type="radio" name="activityType" value="${v}" ${f.activityType === v ? 'checked' : ''}><span>${l}</span></label>`).join('');
   return `
     <div class="formcard" style="margin-top:12px">
-      <h3>${count ? 'Add an activity' : 'Log an activity'}</h3>
+      <div class="edithead">
+        <h3>${editing ? 'Edit completed workout' : count ? 'Add an activity' : 'Log an activity'}</h3>
+        ${editing ? button({ label: 'Cancel editing', variant: 'day-return', action: 'cancel-workout-edit' }) : ''}
+      </div>
+      ${editing ? '<p class="helper editnote">Editing the existing record. Saving updates this workout and does not trigger another reminder.</p>' : ''}
       <div class="seg pine">${seg}</div>
       <label class="fieldlab" for="activityName">ACTIVITY NAME</label>
       <input class="inp" id="activityName" data-bind="workout.name" value="${esc(f.name)}" placeholder="e.g. Riverside run" autocomplete="off">
@@ -279,7 +293,7 @@ function workoutForm(ui, count) {
           <input class="inp" id="actualMin" data-bind="workout.actual" value="${esc(f.actual)}" placeholder="e.g. 20" inputmode="numeric"></div>
       </div>
       ${ui.formError ? fieldError(ui.formError.msg) : ''}
-      ${button({ label: 'Save activity', variant: 'savebtn', action: 'save-workout' })}
+      ${button({ label: editing ? 'Save changes' : 'Save activity', variant: 'savebtn', action: 'save-workout' })}
     </div>
 
     <div class="warnbar">${icon('clock')}<div><b>Skip this workout?</b> If you enter 0 minutes we ask first.</div></div>`;

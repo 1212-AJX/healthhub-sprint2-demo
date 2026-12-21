@@ -81,7 +81,8 @@ Demo stores use `getMockStore`/`createMockStore` only. They never write the real
 - No server/shared database: real adapter is browser localStorage only (same device/browser; no cross-device sync; clearing site data loses records).
 - Multi-tab writes are not coordinated.
 - Past-day undo is still rejected by `undoById` (today-only contract) — rules/PO confirmation outstanding.
-- Completed workout editing is available at store level (`saveWorkout({id})` → `workout_edited`) but no UI button yet; plan completion UI is implemented.
+- Completed workout editing is exposed through **Edit actual** → `saveWorkout({id})` → `workout_edited` (same record ID, no reminder). QA B-06 closed 21 Dec 2026.
+- Check-in saves have an in-flight UI state (`Saving…`, buttons disabled, 600 ms window, state guard). QA B-01 closed 21 Dec 2026; the adapter remains synchronous and retry still reuses the original operation.
 - Training storage-failure UI switch is not exposed; covered in `tests/real-store.test.js`.
 
 *For the detailed AC4 architecture, options, limitations and evidence see Lan's `sprint2/Task-Alex/` on branch `feature/Alex_StorageAndRecoveryTask` @ `827f4d4`.*

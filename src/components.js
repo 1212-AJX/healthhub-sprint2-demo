@@ -46,8 +46,13 @@ export function progressSegments(done, target, tone = 'water') {
   return `<div class="segs${tone === 'stretch' ? ' s' : ''}" role="img" aria-label="${done} of ${target} check-ins">${segs}</div>`;
 }
 
-/** A habit card on Home — icon tile, count, Check in, Undo, segments, goal-day chips. */
-export function habitCard({ habit, stats, canUndo }) {
+/**
+ * A habit card on Home — icon tile, count, Check in, Undo, segments, goal-day chips.
+ * While a check-in is being saved the triggering card shows Saving… and all
+ * check-in / undo controls are disabled, so repeated clicks cannot start a
+ * second operation. `busyHabitId` is the habit whose save is in flight.
+ */
+export function habitCard({ habit, stats, canUndo, busyHabitId = null }) {
   const cue = habit.reminder === 'meal' ? 'After a meal'
     : habit.reminder === 'workout' ? 'After a workout' : 'No reminder';
   const tone = habit.icon === 'stretch' ? 'stretch' : habit.icon === 'drop' ? 'water' : 'spark';
@@ -55,6 +60,8 @@ export function habitCard({ habit, stats, canUndo }) {
   const target = Number(habit.dailyTarget);
   const remaining = Math.max(target - count, 0);
   const met = count >= target;
+  const busy = !!busyHabitId;
+  const saving = busyHabitId === habit.id;
   const sub = met
     ? `${count} of ${target} · <b>0 left</b> · Goal met`
     : `${count} of ${target} · <b>${remaining} left</b>`;
@@ -63,11 +70,11 @@ export function habitCard({ habit, stats, canUndo }) {
     variant: 'undo',
     action: 'undo',
     data: { habit: habit.id },
-    disabled: !canUndo,
+    disabled: !canUndo || busy,
     ariaLabel: 'Undo the latest check-in today',
   });
   return `
-    <article class="habit2" data-habit="${esc(habit.id)}" aria-label="${esc(habit.name)}">
+    <article class="habit2" data-habit="${esc(habit.id)}" aria-label="${esc(habit.name)}"${saving ? ' aria-busy="true"' : ''}>
       <div class="hh2">
         <div class="hico2 ${tone}">${icon(habit.icon === 'stretch' ? 'stretch' : habit.icon === 'drop' ? 'drop' : 'spark')}</div>
         <div class="habit-info">
@@ -77,7 +84,7 @@ export function habitCard({ habit, stats, canUndo }) {
           <div class="habit-cue" aria-label="Reminder">${cue}</div>
         </div>
         <div class="hact">
-          ${button({ label: 'Check in', variant: 'check', action: 'checkin', data: { habit: habit.id } })}
+          ${button({ label: saving ? 'Saving…' : 'Check in', variant: 'check', action: 'checkin', data: { habit: habit.id }, disabled: busy })}
           ${undo}
         </div>
       </div>
@@ -122,7 +129,7 @@ export function tabBar(active) {
 }
 
 /** Reminder bottom sheet — one linked habit at a time (BR07–BR09). */
-export function reminderSheet({ habit, stats, cue = 'meal' }) {
+export function reminderSheet({ habit, stats, cue = 'meal', saving = false }) {
   const count = Number(stats?.count ?? 0);
   const target = Number(habit.dailyTarget);
   const left = Math.max(target - count, 0);
@@ -135,17 +142,17 @@ export function reminderSheet({ habit, stats, cue = 'meal' }) {
   const pips = Array.from({ length: size }, (_, i) => `<i class="${i < filled ? 'on' : ''}"></i>`).join('');
   return `
   <div class="overlay" data-testid="reminder">
-    <div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(habit.name)} reminder">
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(habit.name)} reminder"${saving ? ' aria-busy="true"' : ''}>
       <div class="grab"></div>
       <span class="sbadge"><span class="dot"></span>${cue === 'workout' ? 'WORKOUT SAVED' : 'MEAL SAVED'} · ${eyebrow}</span>
       <h2 class="stitle">${title}</h2>
       <p class="sbody">You logged ${cue === 'workout' ? 'a workout' : 'a meal'}. <b>${esc(habit.name)}</b> is at <b>${count} of ${target}</b> today — ${left} to go.</p>
       <div class="pips">${pips}<span>${count} / ${target}</span></div>
       <div class="sbtn">
-        ${button({ label: 'Check in', variant: 'lime', action: 'reminder-checkin', data: { habit: habit.id } })}
-        ${button({ label: 'Not now', variant: 'quiet', action: 'reminder-dismiss' })}
+        ${button({ label: saving ? 'Saving…' : 'Check in', variant: 'lime', action: 'reminder-checkin', data: { habit: habit.id }, disabled: saving })}
+        ${button({ label: 'Not now', variant: 'quiet', action: 'reminder-dismiss', disabled: saving })}
       </div>
-      <p class="fine">Not now closes this prompt only. Your count stays the same.</p>
+      <p class="fine">${saving ? 'Saving your check-in… Please wait.' : 'Not now closes this prompt only. Your count stays the same.'}</p>
     </div>
   </div>`;
 }
@@ -167,22 +174,21 @@ export function skipDialog({ name = 'workout' } = {}) {
 }
 
 /** Toast used for success confirmations (may carry an Undo action). */
-export function toastView(toast) {
+export function toastView(toast, busy = false) {
   if (!toast) return '';
   return `<div class="toast ${esc(toast.tone || '')}" role="status" aria-live="polite">
     <div class="tmsg">${toast.message}</div>
-    ${toast.undoCheckInId ? button({ label: 'Undo', variant: 'toastbtn', action: 'toast-undo', data: { checkin: toast.undoCheckInId } }) : ''}
-    ${button({ label: '×', variant: 'toastclose', action: 'toast-close', ariaLabel: 'Dismiss' })}
+    ${toast.undoCheckInId ? button({ label: 'Undo', variant: 'toastbtn', action: 'toast-undo', data: { checkin: toast.undoCheckInId }, disabled: busy }) : ''}
+    ${button({ label: '×', variant: 'toastclose', action: 'toast-close', ariaLabel: 'Dismiss', disabled: busy })}
   </div>`;
 }
 
 /** Inline error banner (used for failed check-in with Retry, form errors). */
-export function errorBanner({ text, retry = false, habit = '' }) {
+export function errorBanner({ text, retry = false, habit = '', busy = false, retrying = false }) {
   return `<div class="banner err" role="alert"><span>${esc(text)}</span>
-    ${retry ? button({ label: 'Retry', variant: 'retrybtn', action: 'retry-checkin', data: { habit } }) : ''}</div>`;
+    ${retry ? button({ label: retrying ? 'Retrying…' : 'Retry', variant: 'retrybtn', action: 'retry-checkin', data: { habit }, disabled: busy }) : ''}</div>`;
 }
 
 export function fieldError(text) {
   return `<div class="formerror" role="alert">${esc(text)}</div>`;
 }
-

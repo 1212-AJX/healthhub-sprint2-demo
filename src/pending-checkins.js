@@ -28,12 +28,15 @@ export function pendingMessage(habitName, operation, today) {
 /** One actionable error banner per habit with a pending failed check-in. */
 export function pendingBanners(state, ui) {
   const pending = ui.pendingChecks || {};
+  const busy = !!ui.checkinBusy;
   return (state.habits || [])
     .filter((h) => pending[h.id])
     .map((h) => errorBanner({
       text: pendingMessage(h.name, pending[h.id], state.today),
       retry: true,
       habit: h.id,
+      busy,
+      retrying: ui.checkinBusy?.habitId === h.id,
     }))
     .join('');
 }

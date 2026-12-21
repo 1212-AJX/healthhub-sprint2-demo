@@ -30,6 +30,10 @@ const app = document.getElementById('app');
 // Default "/" is the clean presentation view (phone only). Add ?dev=1 for the
 // internal workbench: screen switcher, live-state readout and testing tips.
 const DEV_MODE = params.has('dev');
+// The adapter is synchronous, but the UI still shows a real in-flight state.
+// This short window makes Saving… visible and lets the delegated click guard
+// reject repeated taps before a second operation can be created.
+const CHECKIN_SAVING_MS = 600;
 
 const ROUTES = [['today', 'Today'], ['new-habit', 'New habit'], ['reminder', 'Reminder sheet'],
   ['diet', 'Diet'], ['training', 'Training'], ['states', 'States'], ['progress', 'Progress']];
@@ -50,6 +54,7 @@ let ui = {
   promptHabit: null,
   promptCue: null,
   pendingChecks: {},
+  checkinBusy: null,
   formError: null,
   request: null,
   forms: defaultForms(),
@@ -134,7 +139,10 @@ function render() {
   let overlay = '';
   if (ui.promptHabit) {
     const h = state.habits.find((x) => x.id === ui.promptHabit);
-    if (h) overlay += reminderSheet({ habit: h, stats: habitStats(state, h.id), cue: ui.promptCue || h.reminder });
+    if (h) overlay += reminderSheet({
+      habit: h, stats: habitStats(state, h.id), cue: ui.promptCue || h.reminder,
+      saving: ui.checkinBusy?.habitId === h.id,
+    });
   }
   if (ui.skipDraft) overlay += skipDialog({ name: ui.skipDraft.name });
 
@@ -143,7 +151,7 @@ function render() {
           ${statusBar()}
           ${screenFor(ui.route, { state, ui })}
           ${overlay}
-          ${toastView(ui.toast)}
+          ${toastView(ui.toast, !!ui.checkinBusy)}
         </div>`;
 
   document.body.classList.toggle('dev-mode', DEV_MODE);
@@ -175,12 +183,24 @@ function workbench(phone, state) {
 }
 
 /* ------------------------------- actions ------------------------------- */
-function doCheckin(habitId, operation = null) {
+async function doCheckin(habitId, operation = null) {
+  // One check-in save at a time. The guard is state, not just the disabled
+  // attribute, so a queued/rapid click cannot create a second operation.
+  if (ui.checkinBusy) return false;
   const state = store.getState();
   const habit = state.habits.find((h) => h.id === habitId);
   if (!habit) return false;
   const op = operation || { habitId, operationId: makeOperationId(), localDate: state.today };
-  const res = store.checkIn(op);
+  ui.checkinBusy = { habitId, operationId: op.operationId, localDate: op.localDate };
+  render(); // Saving… + disabled Check in/Undo before the save finishes.
+  await new Promise((resolve) => setTimeout(resolve, CHECKIN_SAVING_MS));
+  let res;
+  try {
+    res = store.checkIn(op);
+  } catch (err) {
+    res = { ok: false, error: 'checkin_save_failed' };
+  }
+  ui.checkinBusy = null;
   if (res.ok) {
     // Only this habit's failed attempt is resolved; other habits may still
     // have an independent Retry waiting (integration review 20 Dec 2026).
@@ -192,22 +212,22 @@ function doCheckin(habitId, operation = null) {
       const label = parseDateKey(op.localDate).toLocaleDateString('en-GB', { day:'numeric', month:'short' });
       showToast(`${esc(habit.name)} saved for ${label}. Today is unchanged.`);
     }
+    render();
     return true;
   }
   if (res.error === 'checkin_save_failed') {
     ui.pendingChecks = withPending(ui.pendingChecks, habitId, op);
     closeToast();
-    return false;
   }
+  render();
   return false;
 }
 
-function answerReminder(checkedIn) {
-  if (!ui.promptHabit) return;
-  if (checkedIn) doCheckin(ui.promptHabit);
+async function answerReminder(checkedIn) {
+  if (!ui.promptHabit || ui.checkinBusy) return;
+  if (checkedIn) await doCheckin(ui.promptHabit);
   if (ui.queue.length) {
     ui.promptHabit = ui.queue.shift();
-    if (ui.queue.length === 0 && checkedIn) { /* keep toast from doCheckin */ }
     ui.toast = ui.promptHabit ? null : ui.toast;
   } else {
     ui.promptHabit = null;
@@ -412,7 +432,7 @@ function syncDay() {
 }
 
 function refreshClock() {
-  if (ui.request?.phase !== 'saving' && syncDay()) return;
+  if (ui.request?.phase !== 'saving' && !ui.checkinBusy && syncDay()) return;
   const clock = app.querySelector('[data-clock]');
   if (clock) clock.textContent = hhmmNow();
   const message = app.querySelector('[data-greeting]');
@@ -513,12 +533,13 @@ app.addEventListener('submit', (e) => {
   const kind = e.target.dataset.entry;
   if (!kind) return;
   e.preventDefault();
+  if (ui.checkinBusy) return;
   submitEntry(kind);
 });
 
 app.addEventListener('click', (e) => {
   const el = e.target.closest('[data-action]');
-  if (!el || el.disabled || ui.request?.phase === 'saving') return;
+  if (!el || el.disabled || ui.request?.phase === 'saving' || ui.checkinBusy) return;
   const act = el.dataset.action;
   if (syncDay() || handleBrowsing(act, el)) return;
   if (ui.history && ui.history.date !== store.getState().today &&
@@ -574,11 +595,35 @@ app.addEventListener('click', (e) => {
     actual?.focus({ preventScroll: true });
     return;
   }
-  if (act === 'checkin') { doCheckin(el.dataset.habit); render(); return; }
+  if (act === 'edit-workout') {
+    const state = store.getState();
+    const workout = state.workouts.find((w) => w.id === el.dataset.id);
+    if (!workout || workout.status !== 'completed' || workout.date !== state.today) return;
+    closeToast();
+    ui.workoutEditId = workout.id;
+    ui.formError = null;
+    ui.forms.workout = {
+      activityType: workout.type, name: workout.name,
+      planned: String(workout.planned ?? ''), actual: String(workout.actual ?? ''),
+    };
+    render();
+    const actual = document.getElementById('actualMin');
+    actual?.scrollIntoView({ block: 'center' });
+    actual?.focus({ preventScroll: true });
+    return;
+  }
+  if (act === 'cancel-workout-edit') {
+    ui.workoutEditId = null;
+    ui.formError = null;
+    ui.forms.workout = defaultForms().workout;
+    render();
+    return;
+  }
+  if (act === 'checkin') { void doCheckin(el.dataset.habit); return; }
 
   if (act === 'retry-checkin') {
     const pending = pendingFor(ui, el.dataset.habit);
-    if (pending) { doCheckin(pending.habitId, pending); render(); }
+    if (pending) void doCheckin(pending.habitId, pending);
     return;
   }
 
@@ -611,8 +656,8 @@ app.addEventListener('click', (e) => {
   }
 
   if (act === 'toast-close') { closeToast(); return; }
-  if (act === 'reminder-checkin') { answerReminder(true); return; }
-  if (act === 'reminder-dismiss') { answerReminder(false); return; }
+  if (act === 'reminder-checkin') { void answerReminder(true); return; }
+  if (act === 'reminder-dismiss') { void answerReminder(false); return; }
   if (act === 'save-workout') { saveWorkout(); return; }
   if (act === 'skip-cancel') { ui.skipDraft = null; render(); return; }
   if (act === 'skip-confirm') { confirmSkip(); return; }
@@ -626,7 +671,7 @@ app.addEventListener('click', (e) => {
     failNext.habit = failNext.meal = false;
     ui.request = null;
     ui = { ...ui, route: 'today', history: null, progress: {}, logDate: null, toast: null, queue: [], promptHabit: null, promptCue: null,
-      pendingChecks: {}, formError: null, forms: defaultForms(), skipDraft: null, workoutEditId: null };
+      pendingChecks: {}, checkinBusy: null, formError: null, forms: defaultForms(), skipDraft: null, workoutEditId: null };
     showToast('Sample data restored.');
     render();
     return;

@@ -32,16 +32,16 @@ Colour is never the only signal: every state carries words (rules §7).
 | export | what it renders | used by |
 |---|---|---|
 | `button({label, variant, action, data, disabled, ariaLabel, title})` | every button; variant maps to `bigbtn`, `bigbtn lime`, `checkbtn`, `checkbtn extra`, `newbtn`, `quiet`, `undobtn` | all screens |
-| `habitCard({habit, stats, canUndo})` | Home habit card: icon tile, `2 of 3 · 1 left`, Check in, Undo (disabled at 0), segmented bar, Goal-day chips | Today |
+| `habitCard({habit, stats, canUndo, busyHabitId})` | Home habit card: icon tile, `2 of 3 · 1 left`, Check in (`Saving…` + disabled while busy), Undo (disabled at 0 / busy), segmented bar, Goal-day chips | Today |
 | `progressSegments(done, target, tone)` | one pill per required check-in (`1/3` → 1 lime-blue segment) | habitCard |
 | `goalChip(n, unit)` | small pill `3 days this week` / `10 days this month` | habitCard |
 | `heroToday({met, total, shortDate})` | sunrise photo hero, `1 / 2 habits on target` | Today |
 | `artTile(kind, value, unit)` | `Workout 20 min` / `Meals 850 kcal` photo tile with veil + ↗ | Today → Training / Diet |
 | `tabBar(active)` | bottom nav: Today · Diet · Training · Progress | Today, Diet, Training, Progress |
-| `reminderSheet({habit, stats, cue})` | bottom sheet after meal/workout: pips, `Check in`, `Not now`, fine print | app overlay |
+| `reminderSheet({habit, stats, cue, saving})` | bottom sheet after meal/workout: pips, `Check in` (`Saving…` + disabled while saving), `Not now`, fine print | app overlay |
 | `skipDialog({name})` | Warning dialog: `Skip this workout?` + Keep editing / Skip workout | Training |
-| `toastView(toast)` | success toast, optional Undo, dismiss | app |
-| `errorBanner({text, retry})` | inline error with Retry (failed check-in) | Today |
+| `toastView(toast, busy)` | success toast, optional Undo / dismiss (disabled during a check-in save) | app |
+| `errorBanner({text, retry, habit, busy, retrying})` | inline error with habit-specific Retry (`Retrying…` + disabled while in flight) | Today / Diet / Training / history |
 | `fieldError(text)` | inline red form message | forms |
 | `icon(name, cls)` | `<svg class="ic"><use href="#i-name"/></svg>` from `src/sprite.js` (drop, stretch, bowl, dumbbell, check, undo, back, home, chart, spark, …) | all |
 | `esc(text)` | HTML escape | everywhere |

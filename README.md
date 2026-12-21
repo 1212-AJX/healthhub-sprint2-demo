@@ -5,7 +5,7 @@ Final team build for **Story #IL46X7** (Habit Creation and Tracking · Sprint 2)
 ## Live demo — GitHub Pages
 
 - **Clean app (real browser storage):** https://1212-ajx.github.io/healthhub-sprint2-demo/
-- **Tests page:** https://1212-ajx.github.io/healthhub-sprint2-demo/tests/ → `381/381 tests passed`
+- **Tests page:** https://1212-ajx.github.io/healthhub-sprint2-demo/tests/ → `396/396 tests passed`
 - **Workbench (dev switches / reset):** https://1212-ajx.github.io/healthhub-sprint2-demo/?dev=1
 - **Fixed history sample:** https://1212-ajx.github.io/healthhub-sprint2-demo/?demo=sample
 - **AC1 + AC3 sandbox:** https://1212-ajx.github.io/healthhub-sprint2-demo/?demo=ac&dev=1
@@ -14,7 +14,7 @@ Final team build for **Story #IL46X7** (Habit Creation and Tracking · Sprint 2)
 
 A fresh browser at `/` starts with **no habits, meals or check-ins** — the normal entry uses the real `localStorage` adapter. Use `?demo=sample` to see the 19 Dec 2026 example, or press **Reset sample data** in `?dev=1` to seed today's sample.
 
-## Integration status (20 December 2026)
+## Integration status (updated 21 December 2026)
 
 | Piece | Where it came from | State |
 | --- | --- | --- |
@@ -24,10 +24,12 @@ A fresh browser at `/` starts with **no habits, meals or check-ins** — the nor
 | Habit calendar — browsing other months must not change Today | Jimmy's previous fix | verified: month switch reads that month, the Today control still returns to actual today and today's two records |
 | Per-habit failed check-in Retry | integration fix (20 Dec) | `src/pending-checkins.js` — each habit keeps its own failed operationId; another habit's success no longer clears it |
 | Plan completion entry | integration fix with Jackson's diary/training module | today's planned card offers **Log actual**; saving reuses the record ID, one record, difference −10 min, only first completion can prompt |
+| QA **B-06** follow-up (21 Dec) | Jackson He's independent QA on `0a3b185` | completed workouts now offer **Edit actual**; editing reuses the same ID, keeps one row, updates the difference, and never prompts. Save failure leaves the record unchanged. |
+| QA **B-01** follow-up (21 Dec) | Jackson He's independent QA on `0a3b185` | Check in now enters a real in-flight **Saving…** state: the clicked button and all check-in / Undo / Retry controls are disabled, repeated taps in that window create no extra operation, and a new tap after completion is a deliberate new check-in. |
 | Real date / day rollover | Lan's adapter | device date via `dateKey(new Date())`; `refreshDay()` runs on minute tick, focus and `visibilitychange`; a new day starts at zero, history stays on original dates |
 
-**Automated tests:** `node tests/run.mjs` → **381/381 passed**
-(Shared rules 60 · Habit and meal forms 74 · Habit history and local dates 69 · Weekly and monthly progress 25 · Diet and training history 28 · Real storage adapter 73 · Jimmy final integration 52).
+**Automated tests:** `node tests/run.mjs` → **396/396 passed**
+(Shared rules 60 · Habit and meal forms 74 · Habit history and local dates 69 · Weekly and monthly progress 25 · Diet and training history 28 · Real storage adapter 73 · Jimmy final integration 67).
 
 The automated suite proves logic/adapters only; the AC1–AC5 manual walkthrough and integration results are recorded in [`../sprint2-Task-Jimmy/`](../sprint2-Task-Jimmy/).
 
@@ -35,7 +37,7 @@ The automated suite proves logic/adapters only; the AC1–AC5 manual walkthrough
 
 ```powershell
 cd sprint2-frontend
-node tests/run.mjs                      # 381/381
+node tests/run.mjs                      # 396/396
 python -m http.server 8765 --bind 127.0.0.1
 # open http://127.0.0.1:8765/
 ```
@@ -60,10 +62,10 @@ Only `real-store.js` writes the real key. The demo modes use `createMockStore` f
 - **Habit calendar** — click a habit name: month calendar with met/partial/empty/future/before states, days selectable, selected-day ribbon illustration, records with times, Today jump, previous/next month, week/month goal-day counts, check-in/undo only for today.
 - **New habit** — trimmed name, empty/duplicate (case-insensitive), positive integer target, one of `none / meal / workout`; request reuse on retry; disabled controls while saving; busy/error states with focus.
 - **Diet** — calorie total, meals by type, edit (replace confirm) with same record ID, optional positive decimal/blank calories, over-target warning allowed, date browsing (past read-only), meal attempt persisted on failure & retried with same operationId.
-- **Training** — planned/completed/skipped cards, signed difference only when completed with a plan, plan-only save (no reminder), complete a plan in place (**Log actual**, same record ID), skip confirm dialog (cancel keeps input; confirm saves Skipped, no reminder), past days read-only, date browsing.
+- **Training** — planned/completed/skipped cards, signed difference only when completed with a plan, plan-only save (no reminder), complete a plan in place (**Log actual**, same record ID), edit a completed result in place (**Edit actual**, same record ID, no reminder), skip confirm dialog (cancel keeps input; confirm saves Skipped, no reminder), past days read-only, date browsing.
 - **Progress** — week/month aggregates from the same check-in rows, week & month navigation, accessible bars with readout; habit history from the same rows.
 - **Reminders** — after saving a **new** meal: only linked after-meal habits still under target are queued; after **first completion** of a planned/completed workout: linked after-workout habits still under target; shown one at a time; Not now closes only the current sheet; edit / plan only / skip / failure never prompt.
-- **Check-in & retry** — shared by Home, reminder sheet and habit calendar; success increments and shows Undo; failure keeps count, shows per-habit error with Retry; retry reuses original `habitId` + `operationId` + `localDate`; per-habit pending state survives other habits' successes; retry never resaves the meal.
+- **Check-in & retry** — shared by Home, reminder sheet and habit calendar; a check-in immediately enters a visible **Saving…** state (~600 ms), disables the triggering Check in, other Check in / Undo / Retry controls and repeated taps in that window create only one operation; success increments and shows Undo; failure keeps count, shows per-habit error with Retry; retry reuses original `habitId` + `operationId` + `localDate`; per-habit pending state survives other habits' successes; retry never resaves the meal.
 - **Undo** — `undoLast(habitId)` / `undoById(recordId)`; latest today only; disabled at zero; recalcs today/week/month from remaining rows; failed storage write leaves records untouched.
 - **Day rollover** — `refreshDay()` in the real adapter; app checks on minute tick / focus / visibility; old records stay on original date; a retry may complete for its original date; new day starts at 0.
 - **States** — workbench page describing Empty / Loading / Success / Warning / Error copy; validation never colour-only; focus return after renders.
@@ -86,7 +88,7 @@ src/components.js          shared components (Button, HabitCard, ReminderSheet, 
 src/icons.js / sprite.js   SVG icon sprite
 styles/                    tokens.css · components.css · screens.css · history.css · progress.css · diary.css
 assets/                    3 Unsplash photos + 2 illustrated habit ribbons (habit-water.png / habit-stretch.png)
-tests/                     7 suites, 381 assertions; tests/run.mjs for Node or /tests/ in the browser
+tests/                     7 suites, 396 assertions; tests/run.mjs for Node or /tests/ in the browser
 docs/                      AC1-AC3, HISTORY, API-CONTRACT, COMPONENTS, design notes, GROUP-MESSAGE
 ```
 
@@ -94,7 +96,7 @@ docs/                      AC1-AC3, HISTORY, API-CONTRACT, COMPONENTS, design no
 
 - Real storage is **browser localStorage only**: no cross-device / cross-browser sync, no server backup, no multi-tab concurrency coordination. Clearing site data loses records. A shared service is a later step.
 - `undoLast` / `undoById` only accept **today's** check-ins. Undoing a previous date is rejected (existing UI contract); the PO/rules note about original-date undo remains to confirm.
-- The UI exposes **plan completion**; editing an already completed workout is supported by the store (`saveWorkout({ id }) → workout_edited`, no reminder) but has no dedicated edit button yet.
+- Completed-workout editing is now exposed in the UI (**Edit actual** → same record ID → `workout_edited` → no reminder). The QA follow-ups B-01 and B-06 are closed in this build.
 - Training write-failure is covered by the real-store tests; the workbench failure switches for training are not exposed as UI toggles (habit + meal save + check-in are).
 - Fixed demo modes (`?demo=ac`, `?demo=sample`) stay pinned to 19 Dec 2026 on purpose; only the normal `/` uses the device date.
 - No frontend router library: route is app state. No service worker.
