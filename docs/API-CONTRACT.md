@@ -62,9 +62,10 @@ Only a **successful new meal** or **successful first completion** can prompt. Re
 
 - **Retry reuses** original `habitId` + `operationId` + `localDate`; repeated success returns the existing record as `duplicate: true` and never adds a second row.
 - **Storage failure** leaves counts/records/inputs unchanged; UI shows failure and offers Retry for that operation only.
-- **Undo** is by record ID; one record can be removed once; failure does not decrement.
+- **Undo** is by record ID; one record can be removed once; failure does not decrement. The UI keeps a failed undo target in `ui.pendingUndos` (habit → original `checkinId`) and retries that exact ID via `undoById`; it does not fall back to `undoLast` and does not lose the target when a new check-in B is added.
 - **Day rollover / real date** is implemented: app calls `refreshDay()` on a minute tick, `focus`, `visibilitychange` and before actions; `today` comes from the device local date. Retrying after midnight keeps the original `localDate`; the new day starts at 0.
 - A failed check-in belongs to its habit: the app keeps one pending failed operation per habit (`src/pending-checkins.js`). Another habit's success must not clear it.
+- A failed undo belongs to its habit and original record ID (`src/pending-undos.js`): persistent `Retry undo` banner, Retry uses `undoById(originalId)`, generic Undo / toast Undo for that habit resolves the pending target first, and a new B toast suppresses its own Undo until the original failed undo is resolved. Success clears it; repeated undo of an already removed record is harmless.
 
 ## 4. Demo modes and separations
 
@@ -83,6 +84,7 @@ Demo stores use `getMockStore`/`createMockStore` only. They never write the real
 - Past-day undo is still rejected by `undoById` (today-only contract) — rules/PO confirmation outstanding.
 - Completed workout editing is exposed through **Edit actual** → `saveWorkout({id})` → `workout_edited` (same record ID, no reminder). QA B-06 closed 21 Dec 2026.
 - Check-in saves have an in-flight UI state (`Saving…`, buttons disabled, 600 ms window, state guard). QA B-01 closed 21 Dec 2026; the adapter remains synchronous and retry still reuses the original operation.
+- Failed undo keeps the original record ID + shows Retry undo; verified after adding B that retry removes A, leaves B, and repeated undo is harmless. BR15 frontend gap closed 21 Dec 2026.
 - Training storage-failure UI switch is not exposed; covered in `tests/real-store.test.js`.
 
 *For the detailed AC4 architecture, options, limitations and evidence see Lan's `sprint2/Task-Alex/` on branch `feature/Alex_StorageAndRecoveryTask` @ `827f4d4`.*

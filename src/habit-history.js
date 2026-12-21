@@ -1,6 +1,7 @@
 import { addDays, dateKey, isDayKey, parseDateKey, weekKeys } from './store.js';
 import { button, errorBanner, esc, icon } from './components.js';
 import { pendingFor, pendingMessage } from './pending-checkins.js';
+import { pendingUndoBanners } from './pending-undos.js';
 
 const dayLabel = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 const monthLabel = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' });
@@ -147,6 +148,7 @@ export function historyScreen({ state, ui }) {
         <time datetime="${date}">${current ? 'Today · ' : ''}${stamp}</time>
       </div>
       ${pending ? errorBanner({ text: pendingMessage(habit.name, pending, state.today), retry: true, habit: habit.id, busy, retrying: saving }) : ''}
+      ${pendingUndoBanners(state, ui)}
       ${dayProgress(habit, n, description)}
     </section>
     ${calendar(h, state.today)}

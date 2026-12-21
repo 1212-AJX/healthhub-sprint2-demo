@@ -14,6 +14,7 @@ import { acceptanceSeed, prepareEntry, writeEntry } from './form-save.js';
 import { toastView, reminderSheet, skipDialog } from './components.js';
 import { esc } from './components.js';
 import { withPending, withoutPending, pendingFor } from './pending-checkins.js';
+import { withPendingUndo, withoutPendingUndo, pendingUndoFor } from './pending-undos.js';
 
 ensureSprite();
 const params = new URLSearchParams(location.search);
@@ -54,6 +55,7 @@ let ui = {
   promptHabit: null,
   promptCue: null,
   pendingChecks: {},
+  pendingUndos: {},
   checkinBusy: null,
   formError: null,
   request: null,
@@ -207,7 +209,9 @@ async function doCheckin(habitId, operation = null) {
     ui.pendingChecks = withoutPending(ui.pendingChecks, habitId);
     const st = habitStats(store.getState(), habitId);
     if (op.localDate === state.today) {
-      showToast(`${esc(habit.name)} is now <b>${st.count} of ${st.target}</b>.`, { undoCheckInId: res.record.id });
+      const canOfferUndo = !pendingUndoFor(ui, habitId);
+      showToast(`${esc(habit.name)} is now <b>${st.count} of ${st.target}</b>.`,
+        canOfferUndo ? { undoCheckInId: res.record.id, undoHabitId: res.record.habitId } : {});
     } else {
       const label = parseDateKey(op.localDate).toLocaleDateString('en-GB', { day:'numeric', month:'short' });
       showToast(`${esc(habit.name)} saved for ${label}. Today is unchanged.`);
@@ -234,6 +238,46 @@ async function answerReminder(checkedIn) {
     ui.promptCue = null;
   }
   render();
+}
+
+/**
+ * Undo one exact saved record. A storage failure must not discard the target:
+ * keep it in ui.pendingUndos so Retry (and any Undo for that habit) resolves
+ * the original record by ID, even after another check-in B was added (BR15).
+ */
+function attemptUndo(checkinId, habitId) {
+  const state = store.getState();
+  const record = state.checkIns.find((c) => c.id === checkinId);
+  const hid = habitId || record?.habitId || '';
+  const habit = state.habits.find((h) => h.id === hid);
+  const res = store.undoById(checkinId);
+  if (res.ok) {
+    ui.pendingUndos = withoutPendingUndo(ui.pendingUndos, hid);
+    const st = habitStats(store.getState(), hid);
+    showToast(`Undone. ${esc(habit?.name || 'Check-in')} is back to ${st.count} of ${st.target}.`);
+    render();
+    return true;
+  }
+  if (res.error === 'storage_failed') {
+    if (hid) ui.pendingUndos = withPendingUndo(ui.pendingUndos, hid, checkinId);
+    closeToast();
+    render();
+    return false;
+  }
+  // The target is gone or no longer eligible — drop an impossible Retry.
+  if (hid && ui.pendingUndos?.[hid]?.checkinId === checkinId) {
+    ui.pendingUndos = withoutPendingUndo(ui.pendingUndos, hid);
+  }
+  closeToast();
+  if (res.error === 'record_missing') {
+    showToast('This check-in is no longer saved. Undo is not needed.');
+  } else if (res.error === 'past_day_not_supported') {
+    showToast('Past check-ins can’t be undone.');
+  } else {
+    showToast('Couldn’t undo. The check-in is still saved.');
+  }
+  render();
+  return false;
 }
 
 function startPrompt(ids, cue) {
@@ -422,6 +466,7 @@ function syncDay() {
   ui.skipDraft = null;
   ui.request = null;
   ui.workoutEditId = null;
+  ui.pendingUndos = {};
   ui.formError = null;
   closeToast();
   if (!ui.logDate && (ui.route === 'diet' || ui.route === 'training')) {
@@ -629,29 +674,34 @@ app.addEventListener('click', (e) => {
 
   if (act === 'undo') {
     const habitId = el.dataset.habit;
-    const res = store.undoLast(habitId);
-    if (res.ok) {
-      const st = habitStats(store.getState(), habitId);
-      const h = store.getState().habits.find((x) => x.id === habitId);
-      showToast(`Undone. ${esc(h.name)} is back to ${st.count} of ${st.target}.`);
-    } else if (res.error === 'storage_failed') {
-      showToast('Couldn’t undo. The check-in is still saved.');
+    const pending = pendingUndoFor(ui, habitId);
+    let checkinId = pending?.checkinId || null;
+    if (!checkinId) {
+      const { checkIns, today } = store.getState();
+      const todays = checkIns.filter((c) => c.habitId === habitId && c.localDate === today);
+      checkinId = todays[todays.length - 1]?.id || null;
     }
-    render();
+    if (checkinId) attemptUndo(checkinId, habitId);
+    return;
+  }
+
+  if (act === 'retry-undo') {
+    const pending = pendingUndoFor(ui, el.dataset.habit);
+    const checkinId = pending?.checkinId || el.dataset.checkin;
+    const habitId = pending?.habitId || el.dataset.habit;
+    if (checkinId) attemptUndo(checkinId, habitId);
     return;
   }
 
   if (act === 'toast-undo') {
-    const res = store.undoById(el.dataset.checkin);
-    closeToast();
-    if (res.ok) {
-      const st = habitStats(store.getState(), res.record.habitId);
-      const h = store.getState().habits.find((x) => x.id === res.record.habitId);
-      showToast(`Undone. ${esc(h.name)} is back to ${st.count} of ${st.target}.`);
-    } else if (res.error === 'storage_failed') {
-      showToast('Couldn’t undo. The check-in is still saved.');
-    }
-    render();
+    const state = store.getState();
+    const record = state.checkIns.find((c) => c.id === el.dataset.checkin);
+    const habitId = el.dataset.habit || record?.habitId || '';
+    // If an earlier undo for this habit failed, finish that original target
+    // first. A newer record/toast must not silently replace it.
+    const pending = habitId ? pendingUndoFor(ui, habitId) : null;
+    const checkinId = pending?.checkinId || el.dataset.checkin;
+    if (checkinId) attemptUndo(checkinId, habitId);
     return;
   }
 
@@ -671,7 +721,7 @@ app.addEventListener('click', (e) => {
     failNext.habit = failNext.meal = false;
     ui.request = null;
     ui = { ...ui, route: 'today', history: null, progress: {}, logDate: null, toast: null, queue: [], promptHabit: null, promptCue: null,
-      pendingChecks: {}, checkinBusy: null, formError: null, forms: defaultForms(), skipDraft: null, workoutEditId: null };
+      pendingChecks: {}, pendingUndos: {}, checkinBusy: null, formError: null, forms: defaultForms(), skipDraft: null, workoutEditId: null };
     showToast('Sample data restored.');
     render();
     return;

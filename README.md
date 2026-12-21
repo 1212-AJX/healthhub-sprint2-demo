@@ -5,7 +5,7 @@ Final team build for **Story #IL46X7** (Habit Creation and Tracking · Sprint 2)
 ## Live demo — GitHub Pages
 
 - **Clean app (real browser storage):** https://1212-ajx.github.io/healthhub-sprint2-demo/
-- **Tests page:** https://1212-ajx.github.io/healthhub-sprint2-demo/tests/ → `396/396 tests passed`
+- **Tests page:** https://1212-ajx.github.io/healthhub-sprint2-demo/tests/ → `416/416 tests passed`
 - **Workbench (dev switches / reset):** https://1212-ajx.github.io/healthhub-sprint2-demo/?dev=1
 - **Fixed history sample:** https://1212-ajx.github.io/healthhub-sprint2-demo/?demo=sample
 - **AC1 + AC3 sandbox:** https://1212-ajx.github.io/healthhub-sprint2-demo/?demo=ac&dev=1
@@ -26,10 +26,11 @@ A fresh browser at `/` starts with **no habits, meals or check-ins** — the nor
 | Plan completion entry | integration fix with Jackson's diary/training module | today's planned card offers **Log actual**; saving reuses the record ID, one record, difference −10 min, only first completion can prompt |
 | QA **B-06** follow-up (21 Dec) | Jackson He's independent QA on `0a3b185` | completed workouts now offer **Edit actual**; editing reuses the same ID, keeps one row, updates the difference, and never prompts. Save failure leaves the record unchanged. |
 | QA **B-01** follow-up (21 Dec) | Jackson He's independent QA on `0a3b185` | Check in now enters a real in-flight **Saving…** state: the clicked button and all check-in / Undo / Retry controls are disabled, repeated taps in that window create no extra operation, and a new tap after completion is a deliberate new check-in. |
+| QA **BR15** follow-up (21 Dec) | Lan's US03 evidence on `03cb04a`; frontend gap | a failed **Undo** keeps the original check-in record ID in `ui.pendingUndos`, shows a persistent named **Retry undo** banner, and retries that exact ID by `undoById` — even after a new check-in B is added. Retry/generic Undo for that habit resolves A and leaves B; unchanged records/totals until success. |
 | Real date / day rollover | Lan's adapter | device date via `dateKey(new Date())`; `refreshDay()` runs on minute tick, focus and `visibilitychange`; a new day starts at zero, history stays on original dates |
 
-**Automated tests:** `node tests/run.mjs` → **396/396 passed**
-(Shared rules 60 · Habit and meal forms 74 · Habit history and local dates 69 · Weekly and monthly progress 25 · Diet and training history 28 · Real storage adapter 73 · Jimmy final integration 67).
+**Automated tests:** `node tests/run.mjs` → **416/416 passed**
+(Shared rules 60 · Habit and meal forms 74 · Habit history and local dates 69 · Weekly and monthly progress 25 · Diet and training history 28 · Real storage adapter 73 · Jimmy final integration 87).
 
 The automated suite proves logic/adapters only; the AC1–AC5 manual walkthrough and integration results are recorded in [`../sprint2-Task-Jimmy/`](../sprint2-Task-Jimmy/).
 
@@ -37,7 +38,7 @@ The automated suite proves logic/adapters only; the AC1–AC5 manual walkthrough
 
 ```powershell
 cd sprint2-frontend
-node tests/run.mjs                      # 396/396
+node tests/run.mjs                      # 416/416
 python -m http.server 8765 --bind 127.0.0.1
 # open http://127.0.0.1:8765/
 ```
@@ -66,7 +67,7 @@ Only `real-store.js` writes the real key. The demo modes use `createMockStore` f
 - **Progress** — week/month aggregates from the same check-in rows, week & month navigation, accessible bars with readout; habit history from the same rows.
 - **Reminders** — after saving a **new** meal: only linked after-meal habits still under target are queued; after **first completion** of a planned/completed workout: linked after-workout habits still under target; shown one at a time; Not now closes only the current sheet; edit / plan only / skip / failure never prompt.
 - **Check-in & retry** — shared by Home, reminder sheet and habit calendar; a check-in immediately enters a visible **Saving…** state (~600 ms), disables the triggering Check in, other Check in / Undo / Retry controls and repeated taps in that window create only one operation; success increments and shows Undo; failure keeps count, shows per-habit error with Retry; retry reuses original `habitId` + `operationId` + `localDate`; per-habit pending state survives other habits' successes; retry never resaves the meal.
-- **Undo** — `undoLast(habitId)` / `undoById(recordId)`; latest today only; disabled at zero; recalcs today/week/month from remaining rows; failed storage write leaves records untouched.
+- **Undo** — `undoLast(habitId)` / `undoById(recordId)`; latest today only; disabled at zero; recalcs today/week/month from remaining rows; failed storage write leaves records untouched and keeps the original record ID in `ui.pendingUndos`. A persistent `Couldn’t undo… [Retry undo]` banner retries that exact record on every retry; a later check-in B for the same habit does not steal it (its toast Undo is suppressed until the failed undo resolves, generic Undo for that habit routes to the pending target). Success clears the pending target; repeated undo of an already-removed record is harmless.
 - **Day rollover** — `refreshDay()` in the real adapter; app checks on minute tick / focus / visibility; old records stay on original date; a retry may complete for its original date; new day starts at 0.
 - **States** — workbench page describing Empty / Loading / Success / Warning / Error copy; validation never colour-only; focus return after renders.
 
@@ -78,6 +79,7 @@ src/app.js                 app shell: store selection, state, events, render, de
 src/real-store.js          Lan's localStorage adapter (Habit, CheckIn, Meal, Workout)
 src/store.js               shared selectors/helpers + createMockStore for fixed demo/test seeds
 src/pending-checkins.js    per-habit failed check-in operation map + pending banner helper
+src/pending-undos.js       per-habit failed undo target (original check-in ID) + Retry undo banner
 src/form-rules.js          validation, meal preview, calorie formatting (Dave)
 src/form-save.js           entry request lifecycle and store write mapping
 src/screens.js             screen compositions + Today/Diet/Training/States routing
@@ -88,7 +90,7 @@ src/components.js          shared components (Button, HabitCard, ReminderSheet, 
 src/icons.js / sprite.js   SVG icon sprite
 styles/                    tokens.css · components.css · screens.css · history.css · progress.css · diary.css
 assets/                    3 Unsplash photos + 2 illustrated habit ribbons (habit-water.png / habit-stretch.png)
-tests/                     7 suites, 396 assertions; tests/run.mjs for Node or /tests/ in the browser
+tests/                     7 suites, 416 assertions; tests/run.mjs for Node or /tests/ in the browser
 docs/                      AC1-AC3, HISTORY, API-CONTRACT, COMPONENTS, design notes, GROUP-MESSAGE
 ```
 

@@ -11,6 +11,7 @@ import {
 import { DAILY_KCAL, mealPreview, formatKcal as fmt } from './form-rules.js';
 import { activityCard, dayMeals, diaryDay, diaryEmpty, diaryHeader } from './diary.js';
 import { pendingBanners } from './pending-checkins.js';
+import { pendingUndoBanners } from './pending-undos.js';
 
 import { historyScreen, greeting } from './habit-history.js';
 import { progressScreen } from './progress.js';
@@ -56,6 +57,7 @@ export function todayScreen({ state, ui }) {
     ${heroToday({ met: hots.met, total: hots.total, shortDate: shortDate(state.today) })}
 
     ${pendingBanners(state, ui)}
+    ${pendingUndoBanners(state, ui)}
 
     <div class="sechead"><h2>Daily habits</h2>
       ${button({ label: '+ New habit', variant: 'new', action: 'nav', data: { to: 'new-habit' } })}
@@ -199,7 +201,7 @@ export function dietScreen({ state, ui }) {
   return `
   <div class="content entry-screen diet-screen">
     ${diaryHeader('Diet', date, state.today)}
-    ${editable ? pendingBanners(state, ui) : ''}
+    ${editable ? pendingBanners(state, ui) + pendingUndoBanners(state, ui) : ''}
 
     <div class="calcard" aria-live="polite">
       <div class="kicker" style="color:#BBD2C1">${editable ? 'CALORIES TODAY' : 'CALORIES LOGGED'}</div>
@@ -261,7 +263,7 @@ export function trainingScreen({ state, ui }) {
   return `
   <div class="content entry-screen training-screen">
     ${diaryHeader('Training', date, state.today)}
-    ${editable ? pendingBanners(state, ui) : ''}
+    ${editable ? pendingBanners(state, ui) + pendingUndoBanners(state, ui) : ''}
     <div class="sechead">
       <h2>Workouts</h2><span class="helper">${list.length} logged · ${minutes} min completed</span>
     </div>

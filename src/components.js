@@ -178,7 +178,7 @@ export function toastView(toast, busy = false) {
   if (!toast) return '';
   return `<div class="toast ${esc(toast.tone || '')}" role="status" aria-live="polite">
     <div class="tmsg">${toast.message}</div>
-    ${toast.undoCheckInId ? button({ label: 'Undo', variant: 'toastbtn', action: 'toast-undo', data: { checkin: toast.undoCheckInId }, disabled: busy }) : ''}
+    ${toast.undoCheckInId ? button({ label: 'Undo', variant: 'toastbtn', action: 'toast-undo', data: { checkin: toast.undoCheckInId, habit: toast.undoHabitId }, disabled: busy }) : ''}
     ${button({ label: '×', variant: 'toastclose', action: 'toast-close', ariaLabel: 'Dismiss', disabled: busy })}
   </div>`;
 }

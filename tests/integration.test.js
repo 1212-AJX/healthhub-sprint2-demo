@@ -4,12 +4,15 @@ import {
   seedState, habitStats, todayCount, SAVE_KIND,
 } from '../src/store.js';
 import { createRealStore } from '../src/real-store.js';
-import { habitCard, reminderSheet, errorBanner } from '../src/components.js';
+import { habitCard, reminderSheet, errorBanner, toastView } from '../src/components.js';
 import { historyFor, historyScreen } from '../src/habit-history.js';
-import { trainingScreen } from '../src/screens.js';
+import { todayScreen, trainingScreen } from '../src/screens.js';
 import {
   withPending, withoutPending, pendingFor, pendingMessage, pendingBanners,
 } from '../src/pending-checkins.js';
+import {
+  withPendingUndo, withoutPendingUndo, pendingUndoFor, pendingUndoMessage, pendingUndoBanners,
+} from '../src/pending-undos.js';
 
 export function runIntegrationTests() {
   const out = [];
@@ -98,6 +101,67 @@ export function runIntegrationTests() {
     ok('After midnight the pending message points to the original day', pendingMessage('Drink Water', { ...a, localDate: '2026-12-19' }, '2026-12-20').includes('Retry saves Drink Water for its original day'));
     const legacy = errorBanner({ text: 'Test', retry: true });
     ok('A Retry banner without a habit id still renders', legacy.includes('data-action="retry-checkin"'));
+  }
+
+  /* ---------- BR15: a failed undo keeps and retries its ORIGINAL record id ---------- */
+  {
+    const data = seedState('2026-12-21');
+    const water = data.habits.find((h) => h.id === 'h-water');
+    const pending = withPendingUndo({}, water.id, 'ci-original-A');
+    eq('Failed undo remembers the original record id', pendingUndoFor({ pendingUndos: pending }, water.id).checkinId, 'ci-original-A');
+    eq('Failed undo is keyed to its habit', pendingUndoFor({ pendingUndos: pending }, 'h-stretch'), null);
+    ok('Another habit keeps its own failed-undo target', pendingUndoFor({ pendingUndos: withPendingUndo(pending, 'h-stretch', 'ci-S') }, 'h-stretch').checkinId === 'ci-S');
+    eq('Clearing one failed undo leaves the other habit', Object.keys(withoutPendingUndo(withPendingUndo(pending, 'h-stretch', 'ci-S'), water.id)).join(','), 'h-stretch');
+    eq('Repeated retry success can clear the pending undo', Object.keys(withoutPendingUndo(pending, water.id)).length, 0);
+    ok('Failed-undo copy names the habit and says the record is still saved',
+      pendingUndoMessage('Drink Water').includes('Couldn’t undo. Drink Water’s check-in is still saved.'));
+    const bannerUi = { pendingUndos: pending };
+    const banner = pendingUndoBanners(data, bannerUi);
+    ok('A failed undo shows a persistent Retry undo banner for its original record',
+      banner.includes('Couldn’t undo. Drink Water’s check-in is still saved.') &&
+      /data-action="retry-undo"[^>]*data-checkin="ci-original-A"[^>]*data-habit="h-water"/.test(banner) &&
+      banner.includes('>Retry undo</button>'));
+    const busyBanner = pendingUndoBanners(data, { pendingUndos: pending, checkinBusy: { habitId: water.id } });
+    ok('Retry undo is disabled while a check-in save is in flight', /data-action="retry-undo"[^>]* disabled>Retry undo<\/button>/.test(busyBanner));
+    eq('No failed undo means no undo-error banner', pendingUndoBanners(data, { pendingUndos: {} }), '');
+    ok('Today screen includes the persistent undo error + Retry',
+      todayScreen({ state: data, ui: { pendingUndos: pending, pendingChecks: {}, checkinBusy: null } }).includes('data-action="retry-undo"'));
+    ok('Toast Undo carries both the check-in id and its habit id',
+      toastView({ message: 'Saved', undoCheckInId: 'ci-original-A', undoHabitId: 'h-water' })
+        .includes('data-action="toast-undo" data-checkin="ci-original-A" data-habit="h-water"'));
+  }
+
+  {
+    const day = '2026-12-21';
+    const mem = new Map();
+    let blocked = false;
+    const storage = {
+      getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+      setItem: (k, v) => { if (blocked) throw new Error('storage blocked'); mem.set(k, String(v)); },
+    };
+    const store = createRealStore({ storageKey: 'undo-br15-integration', today: day, storage });
+    const habit = store.createHabit({ name: 'Drink Water', target: '3', reminder: 'none', operationId: 'h-undo' }).habit;
+    const a = store.checkIn({ habitId: habit.id, operationId: 'ci-A', localDate: day }).record;
+    eq('Undo fixture starts with one check-in A', store.getState().checkIns.length, 1);
+
+    blocked = true;
+    const failed = store.undoById(a.id);
+    ok('Failed undo is reported and does not remove A', failed.ok === false && failed.error === 'storage_failed' &&
+      store.getState().checkIns.length === 1 && store.getState().checkIns[0].id === a.id);
+    let pending = withPendingUndo({}, habit.id, a.id);
+    blocked = false;
+
+    const b = store.checkIn({ habitId: habit.id, operationId: 'ci-B', localDate: day }).record;
+    ok('After a failed undo a new check-in B can still be added', b.id !== a.id && store.getState().checkIns.length === 2);
+    eq('Adding B does not overwrite the failed undo target A', pendingUndoFor({ pendingUndos: pending }, habit.id).checkinId, a.id);
+    const retryA = store.undoById(pendingUndoFor({ pendingUndos: pending }, habit.id).checkinId);
+    pending = withoutPendingUndo(pending, habit.id);
+    ok('Retry undo removes the ORIGINAL record A by id', retryA.ok && retryA.record.id === a.id);
+    eq('B is still saved after retrying A', store.getState().checkIns.map((c) => c.id).join(','), b.id);
+    eq('After retry A the saved count is one', store.getState().checkIns.length, 1);
+    eq('Failed undo Retry is cleared after success', pendingUndoFor({ pendingUndos: pending }, habit.id), null);
+    const repeated = store.undoById(a.id);
+    ok('Repeated undo of the already removed A is harmless', repeated.ok === false && repeated.error === 'record_missing' && store.getState().checkIns.length === 1);
   }
 
   /* ---------- Real localStorage adapter + per-habit sequence ---------- */
